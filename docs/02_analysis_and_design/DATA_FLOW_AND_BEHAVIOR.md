@@ -77,8 +77,8 @@ flowchart TD
     P1 -->|Store Raw Payloads| D_BRONZE
     D_BRONZE -->|Read Batch Records| P2
 
-    P2 -- "Fails Validation Assertion" -->|Isolate Bad Records| D_DLQ
-    P2 -- "Passes Validation" -->|Stream Valid DataFrames| P3
+    P2 -->|Isolate Corrupt Records| D_DLQ
+    P2 -->|Stream Valid DataFrames| P3
 
     P3 -->|Cleaned Tuples + Surrogate Keys| P4
     P4 -->|Idempotent Bulk UPSERT| D_GOLD

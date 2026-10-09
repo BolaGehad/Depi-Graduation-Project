@@ -62,14 +62,14 @@ gantt
     Business & Engineering KPIs           :active, p1_kpi,  2026-10-12, 2026-10-14
     Literature Review                     :p1_lit,  2026-10-13, 2026-10-15
     Requirements Gathering & Gherkin      :p1_req,  2026-10-14, 2026-10-16
-    Milestone 1: Planning Sign-Off        :milestone, m1, 2026-10-16, 0d
+    Milestone 1: Planning Sign-Off        :milestone, 2026-10-16, 0d
 
     section Phase 2: Analysis & Design
     System Architecture Design            :p2_arch, 2026-10-17, 2026-10-23
     Relational Database & ERD Design      :p2_erd,  2026-10-24, 2026-10-29
     Kimball Star Schema DDL Specification :p2_ddl,  2026-10-30, 2026-11-03
     DFD & Component Behavioral Diagrams   :p2_dfd,  2026-11-03, 2026-11-06
-    Milestone 2: Design Sign-Off          :milestone, m2, 2026-11-06, 0d
+    Milestone 2: Design Sign-Off          :milestone, 2026-11-06, 0d
 
     section Phase 3: Core Implementation
     Docker Compose & Local Infrastructure :p3_dock, 2026-11-07, 2026-11-10
@@ -77,14 +77,14 @@ gantt
     Transformation & Deduplication Engine :p3_trf,  2026-11-16, 2026-11-21
     Postgres Loader & Idempotent UPSERT   :p3_load, 2026-11-21, 2026-11-25
     Airflow DAG Orchestration & Logging   :p3_dag,  2026-11-25, 2026-11-30
-    Milestone 3: Implementation Complete  :milestone, m3, 2026-11-30, 0d
+    Milestone 3: Implementation Complete  :milestone, 2026-11-30, 0d
 
     section Phase 4: Testing & Defense
     Pytest Suites & Quality Assertions    :p4_test, 2026-12-01, 2026-12-02
     Analytical SQL Views & Reporting      :p4_view, 2026-12-01, 2026-12-03
     Technical Docs, Screenshots & Demo    :p4_doc,  2026-12-02, 2026-12-03
     Presentation Preparation & Defense    :p4_pres, 2026-12-03, 2026-12-04
-    Milestone 4: Final Capstone Defense   :milestone, m4, 2026-12-04, 0d
+    Milestone 4: Final Capstone Defense   :milestone, 2026-12-04, 0d
 ```
 
 ---

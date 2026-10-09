@@ -24,7 +24,7 @@ toc-depth: 3
 | **Sponsoring Body**| Ministry of Communications and Information Technology (MCIT), Egypt |
 | **Author / Lead** | Solo Data Engineering Fellow |
 | **Virtual Team** | `@architect`, `@data-engineer`, `@analytics-engineer`, `@data-qa`, `@devops` |
-| **Document Version**| 2.0 (Milestone 1 & Milestone 2 Integrated Baseline) |
+| **Document Version**| 2.1 (Curated 14 Canonical DEPI Figures Baseline) |
 | **Standard** | IEEE 830-1998 (SRS) & ISO/IEC/IEEE 42010 (Architecture Description) |
 | **Classification** | Academic / Technical Capstone Defense Specification |
 
@@ -38,43 +38,22 @@ Utilizing a relational **Medallion Data Architecture** (Bronze $\to$ Silver $\to
 
 \newpage
 
-# Table of Figures
+# Table of Canonical Figures
 
-- **Figure 1.1**: E-Commerce Data Pipeline Architectural Overview
-- **Figure 1.2**: Root Causes of E-Commerce Data Bottlenecks
-- **Figure 1.3**: Stakeholder Value Realization Tree
-- **Figure 1.4**: Scheduled Batch vs. Real-Time Stream Processing
-- **Figure 1.5**: The Multi-Tier Relational Medallion Architecture
-- **Figure 1.6**: Ralph Kimball Dimensional Model Class Hierarchy
-- **Figure 1.7**: Modern Data Stack (MDS) Architectural Tooling
-- **Figure 2.1**: Stakeholder Power vs. Interest Grid
-- **Figure 2.2**: Agile User Story Hierarchy & Traceability
-- **Figure 2.3**: Non-Functional Criteria Taxonomy
-- **Figure 3.1**: End-to-End System Pipeline & Control Plane
-- **Figure 3.2**: UML Component Diagram of the Pipeline Subsystems
-- **Figure 3.3**: UML Deployment Diagram & Container Topology
-- **Figure 4.1**: Conceptual Data Model (Peter Chen's ERD Notation)
-- **Figure 4.2**: Logical Relational Schema & Entity Relationships
-- **Figure 4.3**: 1NF to 3NF Normalization Analysis vs. Analytical Star Schema
-- **Figure 4.4**: Physical Storage & Data Type Optimization
-- **Figure 4.5**: Physical B-Tree and Composite Indexing Topology
-- **Figure 5.1**: Data Flow Diagram (DFD) Level 0 — Context Diagram
-- **Figure 5.2**: Data Flow Diagram (DFD) Level 1 — Subsystem Decomposition
-- **Figure 5.3**: Data Flow Diagram (DFD) Level 2 — Transformation & DLQ Expansion
-- **Figure 5.4**: UML Use Case Diagram
-- **Figure 5.5**: UML Sequence Diagram: End-to-End Airflow Pipeline Trace
-- **Figure 5.6**: UML Activity Diagram: Ingestion & Transaction Decision Flow
-- **Figure 5.7**: Pipeline Batch Execution State Machine
-- **Figure 5.8**: Data Record Lifecycle State Machine
-- **Figure 5.9**: Object-Oriented ETL Class Diagram (`src/`)
-- **Figure 6.1**: Analytical UI Design System & Visual Hierarchy
-- **Figure 7.1**: Risk Priority Number (RPN) Matrix
-- **Figure 7.2**: Multi-Layer Pipeline Defense Architecture
-- **Figure 7.3**: Disaster Recovery & Rollback Protocol
-- **Figure 7.4**: KPI Dual-Hierarchy Framework
-- **Figure 7.5**: Engineering Operational Pillars
-- **Figure 8.1**: Work Breakdown Structure (WBS) Phases
-- **Figure 8.2**: Master Engineering Gantt Schedule
+- **Figure 1.1**: Project Gantt Schedule
+- **Figure 3.1**: High-Level System Architecture
+- **Figure 3.2**: System Component Diagram
+- **Figure 3.3**: Multi-Container Deployment Diagram
+- **Figure 4.1**: Conceptual Peter Chen ERD
+- **Figure 4.2**: Kimball Star Schema Relational ERD
+- **Figure 5.1**: Context Diagram (DFD Level 0)
+- **Figure 5.2**: Level 1 Data Flow Diagram
+- **Figure 5.3**: UML Use Case Diagram
+- **Figure 5.4**: Pipeline Execution Sequence Diagram
+- **Figure 5.5**: Data Cleansing & Quarantine Activity Diagram
+- **Figure 5.6**: Batch State Transition Diagram
+- **Figure 5.7**: Modular ETL OOP Class Diagram
+- **Figure 6.1**: Executive Sales & Performance Dashboard Wireframe
 
 \newpage
 
@@ -88,10 +67,6 @@ Without an automated, centralized data platform, three critical failure modes em
 2. **Data Quality Degradation**: Raw files contain duplicate order entries, unescaped comma delimiters, negative item amounts, and inconsistent date/time representations.
 3. **High Reporting Latency**: Financial and sales summaries take up to 72 hours to produce, leaving inventory managers blind to stock-outs and rapid margin decay.
 
-![Figure 1.1: E-Commerce Data Pipeline Architectural Overview](assets/diagrams/proposal_architecture.png)
-
-![Figure 1.2: Root Causes of E-Commerce Data Bottlenecks](assets/diagrams/problem_mindmap.png)
-
 ## 1.2 Project SMART Objectives
 - **Specific**: Build an automated end-to-end data pipeline extracting multi-source e-commerce data (REST API, CSV, Web Scraping), cleansing and validating it, and loading an analytical Kimball Star Schema in PostgreSQL.
 - **Measurable**: Achieve a data quality pass rate $\ge 99.5\%$, $0.00\%$ duplicate fact rows, and a P95 batch execution latency $< 10\text{ minutes}$.
@@ -99,37 +74,33 @@ Without an automated, centralized data platform, three critical failure modes em
 - **Relevant**: Delivers automated daily Net Revenue, GMV, AOV, and customer cohort retention metrics before 06:00 AM UTC.
 - **Time-Bound**: Full capstone defense delivery completed within the 8-week DEPI schedule (09 October – 04 December 2026).
 
-![Figure 1.3: Stakeholder Value Realization Tree](assets/diagrams/stakeholder_value_tree.png)
+## 1.3 Project Execution Schedule (Gantt)
 
-## 1.3 Literature Review & Architectural Paradigms
+The project executes across an intensive 8-week lifecycle aligned strictly with official DEPI Capstone milestones:
 
-### 1.3.1 Scheduled Batch vs. Real-Time Stream Processing
+![Figure 1.1: Project Gantt Schedule](assets/diagrams/gantt_chart.png)
+
+## 1.4 Literature Review & Modern Data Integration Paradigms
+
+### 1.4.1 Scheduled Batch vs. Real-Time Stream Processing
 In data integration literature, batch and streaming paradigms represent fundamental trade-offs between latency, operational complexity, and data consistency:
 - **Batch Processing**: Groups records into bounded temporal windows and processes them in high-throughput vectorized operations. It provides deterministic, transactional (`ACID`) integrity and cost efficiency.
 - **Stream Processing**: Processes events continuously with sub-second latencies using distributed brokers (Kafka) and stateful streaming engines (Flink). However, it introduces high operational complexity, state-store management overhead, and complex late-arriving data reconciliations.
 
 *Architectural Choice*: Because executive reporting and inventory forecasting operate on daily/hourly decision cadences, **Scheduled Micro-Batch Processing via Apache Airflow** is selected.
 
-![Figure 1.4: Scheduled Batch vs. Real-Time Stream Processing](assets/diagrams/batch_vs_stream.png)
-
-### 1.3.2 The Relational Medallion Architecture
+### 1.4.2 The Relational Medallion Architecture
 The Medallion pattern organizes data progression through three distinct quality stages:
 1. **Bronze (Raw Landing)**: Ingests raw source payloads verbatim with metadata (`_batch_id`, `_ingested_at`) in PostgreSQL `JSONB` and staging tables, preserving complete source fidelity.
 2. **Silver (Cleansed & Conformed)**: Enforces schema contracts, deduplicates records, normalizes UTC datetimes, and isolates bad records into a Dead-Letter Queue (`stg_quarantine_records`).
 3. **Gold (Curated Analytical Warehouse)**: Structures conformed dimensions and transactional facts into a Kimball Star Schema optimized for high-speed SQL querying.
 
-![Figure 1.5: The Multi-Tier Relational Medallion Architecture](assets/diagrams/medallion_architecture.png)
-
-### 1.3.3 Data Modeling Paradigms: Kimball vs. Inmon vs. Data Vault
+### 1.4.3 Data Modeling Paradigms: Kimball vs. Inmon vs. Data Vault
 - **Ralph Kimball's Star Schema**: Organizes data around business processes into central numeric Fact tables surrounded by denormalized Dimension tables. It provides single-hop joins and sub-second analytical query response times.
 - **Bill Inmon's 3NF Enterprise Warehouse**: Highly normalized to eliminate redundancy, but requires 8–12 joins for basic sales reports, severely impairing BI query speeds.
 - **Dan Linstedt's Data Vault 2.0**: Divides data into Hubs, Links, and Satellites for auditability, but suffers from extreme table proliferation.
 
 *Architectural Choice*: **Ralph Kimball's Dimensional Star Schema** is selected for the Gold layer.
-
-![Figure 1.6: Ralph Kimball Dimensional Model Class Hierarchy](assets/diagrams/kimball_star_schema_class.png)
-
-![Figure 1.7: Modern Data Stack (MDS) Architectural Tooling](assets/diagrams/modern_data_stack.png)
 
 \newpage
 
@@ -137,8 +108,6 @@ The Medallion pattern organizes data progression through three distinct quality 
 
 ## 2.1 Stakeholder Analysis
 The system addresses four key organizational stakeholder groups:
-
-![Figure 2.1: Stakeholder Power vs. Interest Grid](assets/diagrams/stakeholder_grid.png)
 
 | Stakeholder Role | Primary Objectives | Data Consumption Needs |
 | :--- | :--- | :--- |
@@ -148,8 +117,6 @@ The system addresses four key organizational stakeholder groups:
 | **Data Platform / DevOps** | Pipeline reliability, zero maintenance overhead, automated testing, alerting. | Apache Airflow UI, Docker Compose orchestration, automated Pytest suite. |
 
 ## 2.2 Agile User Stories with Strict Gherkin Acceptance Criteria
-
-![Figure 2.2: Agile User Story Hierarchy & Traceability](assets/diagrams/user_stories_tree.png)
 
 ### User Story 1 (BI Analyst): Daily Sales & AOV Reporting
 > **As a** Senior Business Intelligence Analyst,  
@@ -207,9 +174,6 @@ Feature: Data Quality Enforcement and Dead-Letter Queue Routing
 | **FR-15** | The system must persist execution metadata (duration, row counts, pass rate, status) in `pipeline_execution_audit`. | **MUST** |
 
 ## 2.4 Non-Functional Requirements (NFR-01 to NFR-15)
-
-![Figure 2.3: Non-Functional Criteria Taxonomy](assets/diagrams/nfr_mindmap.png)
-
 - **NFR-01 (P95 Batch Latency)**: End-to-end pipeline runtime for a daily batch ($\le 50,000$ rows) must exhibit a **P95 latency of $< 10\text{ minutes}$**, with a hard timeout of $15\text{ minutes}$.
 - **NFR-02 (Analytical Query Speed)**: Pre-aggregated SQL views executed against a 1-million-row `fact_sales` dataset must return in **$< 2.0\text{ seconds}$**.
 - **NFR-03 (Worker Memory Footprint)**: Python transformation tasks must maintain a flat memory footprint **$< 400\text{ MB}$** using generator chunking (`chunksize=10,000`).
@@ -231,9 +195,9 @@ Feature: Data Quality Enforcement and Dead-Letter Queue Routing
 # SECTION 3: System Architecture & Infrastructure
 
 ## 3.1 High-Level Architecture & Control Plane
-The system implements a decoupled, event-aware, containerized data architecture unifying the Medallion Data Pattern with Apache Airflow’s DAG-as-code orchestration framework.
+The system implements a decoupled, event-aware, containerized data architecture unifying the Medallion Data Pattern with Apache Airflow’s DAG-as-code orchestration framework:
 
-![Figure 3.1: End-to-End System Pipeline & Control Plane](assets/diagrams/high_level_architecture.png)
+![Figure 3.1: High-Level System Architecture](assets/diagrams/high_level_architecture.png)
 
 ## 3.2 UML Component Diagram
 The system decomposes into five modular subsystems communicating across well-defined interfaces:
@@ -243,7 +207,7 @@ The system decomposes into five modular subsystems communicating across well-def
 4. **Storage Subsystem**: PostgreSQL 16 housing Bronze, Silver DLQ, Gold Star Schema, and Audit tables.
 5. **Orchestration Subsystem**: Apache Airflow 2.9 managing the DAG control plane.
 
-![Figure 3.2: UML Component Diagram of the Pipeline Subsystems](assets/diagrams/component_diagram.png)
+![Figure 3.2: System Component Diagram](assets/diagrams/component_diagram.png)
 
 ## 3.3 UML Deployment Diagram & Container Topology
 The platform deploys as an isolated multi-container topology orchestrated via Docker Compose:
@@ -252,7 +216,7 @@ The platform deploys as an isolated multi-container topology orchestrated via Do
 - `airflow-webserver`: Image custom Python 3.11 ETL runtime, port 8080, 1.5 GB RAM limit.
 - `pgadmin-ui` *(Optional)*: Port 5050 for database administration.
 
-![Figure 3.3: UML Deployment Diagram & Container Topology](assets/diagrams/deployment_diagram.png)
+![Figure 3.3: Multi-Container Deployment Diagram](assets/diagrams/deployment_diagram.png)
 
 \newpage
 
@@ -266,11 +230,12 @@ The conceptual model formalizes semantic entities, weak entities, attributes (ke
 - **PRODUCT** Strong Entity: Belongs to $(1, 1)$ Category. Supplied by $(1, 1)$ Supplier/API source.
 - **CATEGORY** Strong Entity: Contains $(1, N)$ Products.
 
-![Figure 4.1: Conceptual Data Model (Peter Chen's ERD Notation)](assets/diagrams/chen_erd.png)
+![Figure 4.1: Conceptual Peter Chen ERD](assets/diagrams/chen_erd.png)
 
 ## 4.2 Logical Relational Schema & Star Schema Topology
+The Gold serving layer structures entities into a central transactional Fact table radially connected to three conformed Dimension tables:
 
-![Figure 4.2: Logical Relational Schema & Entity Relationships](assets/diagrams/er_star_schema.png)
+![Figure 4.2: Kimball Star Schema Relational ERD](assets/diagrams/er_star_schema.png)
 
 ### Formal Relational Signatures:
 - $\text{DIM\_DATE} (\underline{\text{date\_key}}, \text{full\_date}, \text{day\_of\_week}, \text{day\_name}, \text{day\_of\_month}, \text{day\_of\_year}, \text{week\_of\_year}, \text{month\_number}, \text{month\_name}, \text{quarter}, \text{year}, \text{is\_weekend}, \text{is\_holiday}, \text{fiscal\_year}, \text{fiscal\_quarter})$
@@ -279,20 +244,12 @@ The conceptual model formalizes semantic entities, weak entities, attributes (ke
 - $\text{FACT\_SALES} (\underline{\text{sales\_key}}, \text{order\_id}, \text{order\_item\_id}, \text{customer\_key} [\text{FK}], \text{product\_key} [\text{FK}], \text{date\_key} [\text{FK}], \text{quantity}, \text{unit\_price}, \text{discount\_amount}, \text{tax\_amount}, \text{gross\_revenue}, \text{net\_revenue}, \text{order\_status}, \text{payment\_method}, \text{\_batch\_id}, \text{\_loaded\_at})$
 
 ## 4.3 Normalization Analysis (1NF $\to$ 2NF $\to$ 3NF) vs. Denormalized Gold Layer
-
-![Figure 4.3: 1NF to 3NF Normalization Analysis vs. Analytical Star Schema](assets/diagrams/normalization_vs_star.png)
-
 1. **1NF**: Atomizes customer addresses and phone arrays into discrete attributes.
 2. **2NF**: Eliminates partial dependencies on composite keys `(order_id, product_id)`.
 3. **3NF**: Decomposes transitive dependencies ($\text{product\_id} \to \text{category\_name} \to \text{category\_description}$).
 4. **Gold Denormalization Rationale**: While 3NF is necessary to eliminate update anomalies in OLTP systems, denormalizing into Kimball Star Schema reduces table joins from 10+ down to single-hop radial joins, accelerating analytical query throughput by over $800\%$ in PostgreSQL.
 
 ## 4.4 Physical Storage & Indexing Strategy
-
-![Figure 4.4: Physical Storage & Data Type Optimization](assets/diagrams/storage_optimization.png)
-
-![Figure 4.5: Physical B-Tree and Composite Indexing Topology](assets/diagrams/indexing_strategy.png)
-
 - **Numeric Precision**: Monetary attributes use `NUMERIC(12,2)` instead of binary floating-point types (`FLOAT`/`DOUBLE`), eliminating IEEE 754 rounding inaccuracies.
 - **Temporal Consistency**: Stored in `TIMESTAMP WITH TIME ZONE` localized to UTC.
 - **Indexing**:
@@ -309,22 +266,17 @@ The conceptual model formalizes semantic entities, weak entities, attributes (ke
 ### Level 0: Context Diagram
 Captures the interactions between external entities (API, Scraper, Flat Files, Analysts, Airflow) and the central system boundary.
 
-![Figure 5.1: Data Flow Diagram (DFD) Level 0 — Context Diagram](assets/diagrams/dfd_level_0.png)
+![Figure 5.1: Context Diagram (DFD Level 0)](assets/diagrams/dfd_level_0.png)
 
 ### Level 1: Subsystem Process Decomposition
 Decomposes the system into 1.0 Ingestion, 2.0 Validation, 3.0 Transformation, 4.0 Loading, and 5.0 Serving.
 
-![Figure 5.2: Data Flow Diagram (DFD) Level 1 — Subsystem Decomposition](assets/diagrams/dfd_level_1.png)
-
-### Level 2: Transformation & Dead-Letter Queue Expansion
-Details the internal steps of contract validation, assertion evaluation, quarantine isolation, PII masking, and surrogate key mapping.
-
-![Figure 5.3: Data Flow Diagram (DFD) Level 2 — Transformation & DLQ Expansion](assets/diagrams/dfd_level_2.png)
+![Figure 5.2: Level 1 Data Flow Diagram](assets/diagrams/dfd_level_1.png)
 
 ## 5.2 Use Case Modeling
 Formalizes system actor interactions across operational workflows:
 
-![Figure 5.4: UML Use Case Diagram](assets/diagrams/use_case_diagram.png)
+![Figure 5.3: UML Use Case Diagram](assets/diagrams/use_case_diagram.png)
 
 - **UC-01**: Ingest Multi-Source E-Commerce Data (API, Scraper, CSV).
 - **UC-02**: Quarantine Malformed Records (Dead-Letter Queue).
@@ -334,69 +286,33 @@ Formalizes system actor interactions across operational workflows:
 ## 5.3 UML Sequence Diagram: End-to-End Pipeline Execution Trace
 Traces the chronological message exchanges between the Airflow Scheduler, ETL extractors, Data Quality Gate, PostgreSQL staging, DLQ, and Gold warehouse tables.
 
-![Figure 5.5: UML Sequence Diagram: End-to-End Airflow Pipeline Trace](assets/diagrams/sequence_diagram.png)
+![Figure 5.4: Pipeline Execution Sequence Diagram](assets/diagrams/sequence_diagram.png)
 
 ## 5.4 UML Activity Diagram: Ingestion & Transaction Decision Flow
 Models parallel extraction forks, validation assertions, DLQ routing branches, and atomic transaction commit/rollback guards.
 
-![Figure 5.6: UML Activity Diagram: Ingestion & Transaction Decision Flow](assets/diagrams/activity_diagram.png)
+![Figure 5.5: Data Cleansing & Quarantine Activity Diagram](assets/diagrams/activity_diagram.png)
 
-## 5.5 Finite State Machine Diagrams
-
-### Pipeline Batch Run Lifecycle State Machine
+## 5.5 Finite State Machine: Pipeline Batch Run Execution
 Traces batch states: $\text{PENDING} \to \text{EXTRACTING} \to \text{VALIDATING} \to \text{TRANSFORMING} \to \text{LOADING} \to \text{AUDITING} \to \text{COMPLETED} \text{ or } \text{FAILED}$.
 
-![Figure 5.7: Pipeline Batch Execution State Machine](assets/diagrams/state_machine.png)
-
-### Data Record Lifecycle State Machine
-Traces record transitions: $\text{RAW\_INGESTED} \to \text{VALIDATED} \to \text{ENRICHED} \to \text{GOLD\_LOADED} \text{ or } \text{QUARANTINED}$.
-
-![Figure 5.8: Data Record Lifecycle State Machine](assets/diagrams/record_state_machine.png)
+![Figure 5.6: Batch State Transition Diagram](assets/diagrams/state_machine.png)
 
 ## 5.6 Object-Oriented ETL Class Diagram (`src/`)
 Illustrates the modular Python architecture in `src/`, featuring `BaseExtractor` inheritance, `DataQualityGate`, `DataCleaner`, `StarSchemaTransformer`, and `PostgresDataLoader`.
 
-![Figure 5.9: Object-Oriented ETL Class Diagram](assets/diagrams/class_diagram.png)
+![Figure 5.7: Modular ETL OOP Class Diagram](assets/diagrams/class_diagram.png)
 
 \newpage
 
 # SECTION 6: UI/UX & Analytical Dashboards
 
-## 6.1 Dashboard Layout Wireframes
+## 6.1 Dashboard Layout & Wireframe Specification
+The downstream analytical interface provides executive scannability across Net Revenue, GMV, AOV, order volume trends, payment distribution, and regional governorate performance:
 
-### Screen 1: Executive Sales Overview Wireframe
-```text
-+---------------------------------------------------------------------------------------------------------+
-| [LOGO] E-COMMERCE EXECUTIVE ANALYTICS PORTAL              [Filter: Last 30 Days v] [Store: All v] [PDF] |
-+---------------------------------------------------------------------------------------------------------+
-|  +--------------------+  +--------------------+  +--------------------+  +--------------------+         |
-|  | NET REVENUE        |  | GROSS MDSE VALUE   |  | AVERAGE ORDER VAL  |  | TOTAL ORDERS       |         |
-|  | $1,428,950.00      |  | $1,610,200.00      |  | $84.50             |  | 16,910             |         |
-|  | [▲ +12.4% vs LM]   |  | [▲ +14.1% vs LM]   |  | [▲ +3.2% vs LM]    |  | [▲ +8.9% vs LM]    |         |
-|  +--------------------+  +--------------------+  +--------------------+  +--------------------+         |
-|  +-------------------------------------------------------------------+  +----------------------------+  |
-|  | DAILY NET REVENUE & ORDER VOLUME TREND (OCTOBER 2026)             |  | PAYMENT METHOD SHARE       |  |
-|  | $k                                                                |  | [###] Credit Card (62%)    |  |
-|  | 60 |                 *---*                                        |  | [===] Cash on Del (24%)    |  |
-|  | 40 |     *---*               *---*                                |  | [***] PayPal      (14%)    |  |
-|  | 20 | *--*                         *---*                           |  | Total Volume: 16,910       |  |
-|  |    +----------------------------------------                      |  | Settlement Latency: < 24h  |  |
-|  |      01   05   09   13   17   21   25   29                        |  +----------------------------+  |
-|  +-------------------------------------------------------------------+                                  |
-|  +---------------------------------------------------------------------------------------------------+  |
-|  | REGIONAL PERFORMANCE BREAKDOWN (EGYPT GOVERNORATES)                                               |  |
-|  | Territory       Orders      Gross Revenue     Net Revenue       AOV         Return Rate           |  |
-|  | Cairo           7,450       $710,200          $645,100          $86.59      1.8% [Normal]         |  |
-|  | Giza            4,210       $395,400          $358,000          $85.03      2.1% [Normal]         |  |
-|  | Alexandria      3,120       $289,100          $259,850          $83.28      2.4% [Normal]         |  |
-|  +---------------------------------------------------------------------------------------------------+  |
-+---------------------------------------------------------------------------------------------------------+
-```
+![Figure 6.1: Executive Sales & Performance Dashboard Wireframe](assets/diagrams/dashboard_wireframe.png)
 
 ## 6.2 UI/UX Design System & Accessibility Guidelines
-
-![Figure 6.1: Analytical UI Design System & Visual Hierarchy](assets/diagrams/ui_design_tokens.png)
-
 - **Color Tokens**: Slate Navy (`#0F172A`) dark mode canvas, Card Surface (`#1E293B`), Emerald Green (`#10B981`) for positive trends, Amber (`#F59E0B`) for warnings, Rose Red (`#EF4444`) for errors.
 - **Typography**: `Inter` font stack with `tabular-nums` CSS feature to prevent number jittering across tabular re-renders.
 - **Accessibility**: Strict compliance with WCAG 2.1 AA standards ($> 4.5:1$ contrast ratio and non-color-dependent status tags).
@@ -408,12 +324,6 @@ Illustrates the modular Python architecture in `src/`, featuring `BaseExtractor`
 ## 7.1 Risk Assessment & Mitigation Framework
 Every potential technical and operational failure mode is evaluated using the Risk Priority Number ($\text{RPN} = \text{Likelihood} \times \text{Impact}$):
 
-![Figure 7.1: Risk Priority Number (RPN) Matrix](assets/diagrams/risk_quadrant.png)
-
-![Figure 7.2: Multi-Layer Pipeline Defense Architecture](assets/diagrams/risk_defense_architecture.png)
-
-![Figure 7.3: Disaster Recovery & Rollback Protocol](assets/diagrams/disaster_recovery_flow.png)
-
 | Risk ID | Failure Mode | Severity | Concrete Engineering Mitigation |
 | :--- | :--- | :---: | :--- |
 | **R-01** | REST API Downtime / HTTP 429 | **HIGH (16)** | Exponential backoff with random jitter; offline mock snapshot fallback. |
@@ -423,10 +333,6 @@ Every potential technical and operational failure mode is evaluated using the Ri
 | **R-05** | Pipeline Non-Idempotency | **HIGH (15)** | PostgreSQL `ON CONFLICT DO UPDATE` UPSERT; Airflow partition tagging. |
 
 ## 7.2 Key Performance Indicators (KPIs)
-
-![Figure 7.4: KPI Dual-Hierarchy Framework](assets/diagrams/kpi_hierarchy.png)
-
-![Figure 7.5: Engineering Operational Pillars](assets/diagrams/kpi_pillars.png)
 
 ### Dual-Tier KPI Summary:
 1. **Business Performance KPIs**:
@@ -443,19 +349,7 @@ Every potential technical and operational failure mode is evaluated using the Ri
 
 # SECTION 8: Academic Evaluation & Project Execution Plan
 
-## 8.1 Work Breakdown Structure (WBS) & Timeline
-
-![Figure 8.1: Work Breakdown Structure (WBS) Phases](assets/diagrams/wbs_phases.png)
-
-![Figure 8.2: Master Engineering Gantt Schedule](assets/diagrams/gantt_chart.png)
-
-### Milestone Roadmap:
-- **Milestone 1 (16 Oct 2026)**: Project Planning, Management & Requirements Gathering — **100% COMPLETED**.
-- **Milestone 2 (06 Nov 2026)**: System Analysis, Conceptual Architecture & ERD Design — **100% COMPLETED**.
-- **Milestone 3 (30 Nov 2026)**: ETL Implementation, Source Connectors & Airflow DAG — **READY FOR SPRINT**.
-- **Milestone 4 (04 Dec 2026)**: Quality Assurance, Final Presentation & Graduation Defense — **SCHEDULED**.
-
-## 8.2 DEPI Capstone Grading Criteria Alignment
+## 8.1 DEPI Capstone Grading Criteria Alignment
 The project architecture strictly aligns with the DEPI Capstone Evaluation Rubric:
 
 | Grading Category | Target Weight | Verification Evidence & Deliverable Artifact |

@@ -27,10 +27,9 @@ The Level 0 Context Diagram establishes the highest-level view of the pipeline, 
 
 ```mermaid
 graph TD
-    API["External REST API<br>(Vendor Catalog)"] -->|Product JSON Payloads| SYS[("0.0<br>Central E-Commerce<br>Data Pipeline System")]
+    API["External REST API<br>(Vendor Catalog)"] -->|Product JSON Payloads| SYS("0.0<br>Central E-Commerce<br>Data Pipeline System")
     WEB["Permitted Web Target<br>(Marketplace HTML)"] -->|Scraped Product HTML| SYS
     CSV["Operational Storage<br>(Orders/Customers CSV)"] -->|Flat File Order Batches| SYS
-    SCHED["Apache Airflow<br>Scheduler"] -->|Daily Execution Triggers| SYS
 
     SYS -->|Audit Logs & Alerts| OPS["Data Platform Ops / Data Engineer"]
     SYS -->|Gold Star Schema & Views| BI["BI & Sales Analysts"]
@@ -40,7 +39,7 @@ graph TD
 ---
 
 ### 2.2 Level 1: Subsystem Process Decomposition
-The Level 1 DFD decomposes the central system into five core functional processes and four distinct data stores:
+The Level 1 DFD decomposes the central system into six core functional processes and four distinct data stores, enforcing strict I/O balancing and process-mediated store access:
 
 ```mermaid
 flowchart TD
@@ -56,6 +55,7 @@ flowchart TD
         P3["3.0<br>Transform, Cleanse & Map Surrogate Keys"]
         P4["4.0<br>Load Kimball Star Schema (UPSERT)"]
         P5["5.0<br>Calculate KPIs & Serve Analytical Views"]
+        P6["6.0<br>Monitor DLQ & Generate DataOps Alerts"]
     end
 
     subgraph Stores ["Data Stores (PostgreSQL 16)"]
@@ -65,9 +65,10 @@ flowchart TD
         D_AUDIT[("D4: Pipeline Execution Audit")]
     end
 
-    subgraph Consumers ["Data Consumers"]
-        C_ANALYST["BI Analysts & Dashboards"]
-        C_ALERT["DataOps Failure Alerts"]
+    subgraph Consumers ["Data Consumers (Sinks)"]
+        C_OPS["Data Platform Ops / Data Engineer"]
+        C_BI["BI & Sales Analysts"]
+        C_EXEC["Executive Management (C-Suite)"]
     end
 
     S_API --> P1
@@ -85,8 +86,12 @@ flowchart TD
     P4 -->|Log Batch Statistics| D_AUDIT
 
     D_GOLD --> P5
-    P5 -->|Query Accelerated Views| C_ANALYST
-    D_DLQ --> C_ALERT
+    P5 -->|Query Accelerated Views| C_BI
+    P5 -->|Executive KPI Summaries| C_EXEC
+
+    D_DLQ --> P6
+    D_AUDIT --> P6
+    P6 -->|Pipeline Telemetry & DLQ Alerts| C_OPS
 ```
 
 ---
@@ -129,16 +134,24 @@ left to right direction
 
 actor "Airflow Scheduler\n(System Actor)" as Sched
 actor "Data Engineer / DataOps" as DE
-actor "BI & Sales Analyst" as Analyst
 actor "Operations Manager" as Ops
+actor "BI & Sales Analyst" as Analyst
 
 rectangle "E-Commerce Data Integration & Analytics Platform" {
-    usecase "UC-01: Ingest Multi-Source Data\n(API, Scraper, CSV)" as UC01
-    usecase "UC-02: Quarantine Malformed Records\n(Dead-Letter Queue)" as UC02
-    usecase "UC-03: Execute Idempotent Daily\nStar Schema Load" as UC03
-    usecase "UC-04: Query Daily Sales &\nAOV Reporting Views" as UC04
-    usecase "UC-05: Monitor Pipeline Telemetry\n& SLA Miss Alerts" as UC05
-    usecase "UC-06: Inspect & Reprocess\nQuarantined Records" as UC06
+    package "Ingestion & Core Execution" {
+        usecase "UC-01: Ingest Multi-Source Data\n(API, Scraper, CSV)" as UC01
+        usecase "UC-02: Quarantine Malformed Records\n(Dead-Letter Queue)" as UC02
+        usecase "UC-03: Execute Idempotent Daily\nStar Schema Load" as UC03
+    }
+    
+    package "Monitoring & Operations" {
+        usecase "UC-05: Monitor Pipeline Telemetry\n& SLA Miss Alerts" as UC05
+        usecase "UC-06: Inspect & Reprocess\nQuarantined Records" as UC06
+    }
+    
+    package "Analytics & Reporting" {
+        usecase "UC-04: Query Daily Sales &\nAOV Reporting Views" as UC04
+    }
 }
 
 Sched --> UC01
@@ -148,8 +161,9 @@ UC03 ..> UC05 : <<include>>
 
 DE --> UC05
 DE --> UC06
-Analyst --> UC04
+
 Ops --> UC04
+Analyst --> UC04
 
 @enduml
 ```
@@ -276,6 +290,8 @@ deactivate DQ
 
 Sched -> Trf: Trigger transform_task(batch_id)
 activate Trf
+Trf -> Bronze: SELECT * FROM stg_* WHERE batch_id = ? AND is_valid = TRUE
+Bronze --> Trf: Return Validated Staging DataFrames
 Trf -> Trf: Sanitize Strings, Mask PII, Normalize UTC
 Trf -> Trf: Calculate Net Revenue & Map Surrogate Keys
 Trf --> Sched: Transformation Complete (Tuples Ready)
@@ -306,38 +322,51 @@ deactivate Loader
 
 The Activity Diagram models decision forks, parallel extraction branches, and transaction commit/rollback guards:
 
-```mermaid
-flowchart TD
-    START([Start Airflow Scheduled Run]) --> FORK_EXT{{"Fork: Parallel Extraction"}}
-    
-    FORK_EXT --> EXT_API["Extract Product REST API<br>(Exponential Backoff)"]
-    FORK_EXT --> EXT_CSV["Extract Customer & Orders CSV<br>(Chunked Parser)"]
-    FORK_EXT --> EXT_WEB["Extract Competitor Prices<br>(Rate-Limited Scraper)"]
-    
-    EXT_API --> JOIN_EXT{{"Join Extraction Streams"}}
-    EXT_CSV --> JOIN_EXT
-    EXT_WEB --> JOIN_EXT
-    
-    JOIN_EXT --> LOAD_BRONZE["Persist Raw Payloads to Bronze Staging"]
-    LOAD_BRONZE --> CHECK_CONTRACT{"Evaluate Schema Contracts<br>& Business Assertions"}
-    
-    CHECK_CONTRACT -- "Violates Assertion" --> ROUTE_DLQ["Isolate Malformed Rows<br>to Silver DLQ Table"]
-    CHECK_CONTRACT -- "Passes Assertion" --> TRF_CLEAN["Sanitize Data, Mask PII<br>& Standardize UTC Datetime"]
-    ROUTE_DLQ --> TRF_CLEAN
-    
-    TRF_CLEAN --> MAP_KEYS["Resolve Surrogate Keys<br>& Calculate Financial Metrics"]
-    MAP_KEYS --> BEGIN_TXN["Database: BEGIN TRANSACTION"]
-    
-    BEGIN_TXN --> LOAD_DIMS["Load / UPSERT Dimensions<br>(dim_customer, dim_product, dim_date)"]
-    LOAD_DIMS --> LOAD_FACT["Bulk UPSERT fact_sales<br>(ON CONFLICT DO UPDATE)"]
-    
-    LOAD_FACT --> DB_STATUS{"Database Constraints<br>Satisfied?"}
-    
-    DB_STATUS -- "Integrity Error" --> DB_ROLLBACK["Database: ROLLBACK<br>& Log Critical Alert"]
-    DB_STATUS -- "Success" --> DB_COMMIT["Database: COMMIT Transaction<br>& ANALYZE Tables"]
-    
-    DB_ROLLBACK --> AUDIT_FAIL["Write Audit Log: FAILED"] --> TERMINATE([Pipeline Terminated with Error])
-    DB_COMMIT --> AUDIT_SUCC["Write Audit Log: SUCCESS"] --> REFRESH_VIEWS["Warm Analytical SQL Views"] --> FINISH([Pipeline Finalized Successfully])
+```plantuml
+@startuml
+skinparam defaultFontName "Helvetica"
+skinparam activityDiamondBackgroundColor #FFF9C4
+skinparam activityDiamondBorderColor #FBC02D
+skinparam activityBackgroundColor #E1F5FE
+skinparam activityBorderColor #0288D1
+skinparam activityBarColor #212121
+
+start
+:Start Airflow Scheduled Run;
+
+fork
+    :Extract Product REST API\n(Exponential Backoff);
+fork again
+    :Extract Customer & Orders CSV\n(Chunked Parser);
+fork again
+    :Extract Competitor Prices\n(Rate-Limited Scraper);
+end fork
+
+:Persist Raw Payloads to Bronze Staging;
+
+if (Evaluate Schema Contracts\n& Business Assertions) then (Passes Assertion)
+    :Sanitize Data, Mask PII\n& Standardize UTC Datetime;
+    :Resolve Surrogate Keys\n& Calculate Financial Metrics;
+    :Database: BEGIN TRANSACTION;
+    :Load / UPSERT Dimensions\n(dim_customer, dim_product, dim_date);
+    :Bulk UPSERT fact_sales\n(ON CONFLICT DO UPDATE);
+    if (Database Constraints\nSatisfied?) then (Success)
+        :Database: COMMIT Transaction\n& ANALYZE Tables;
+        :Write Audit Log: SUCCESS;
+        :Warm Analytical SQL Views;
+        stop
+    else (Integrity Error)
+        :Database: ROLLBACK\n& Log Critical Alert;
+        :Write Audit Log: FAILED;
+        stop
+    endif
+else (Violates Assertion)
+    :Isolate Malformed Rows\nto Silver DLQ Table;
+    :Log Quarantine Telemetry\n& Send Alert;
+    stop
+endif
+
+@enduml
 ```
 
 ---
@@ -477,7 +506,7 @@ BaseExtractor <|-- RestApiExtractor
 BaseExtractor <|-- CsvExtractor
 BaseExtractor <|-- WebScraperExtractor
 
-StarSchemaTransformer *-- DataCleaner
+StarSchemaTransformer *--> DataCleaner : "composes / owns"
 DataQualityGate ..> BaseExtractor : Validates Output
 PostgresDataLoader ..> StarSchemaTransformer : Consumes Gold DataFrames
 PostgresDataLoader ..> DataQualityGate : Consumes Quarantined Rows

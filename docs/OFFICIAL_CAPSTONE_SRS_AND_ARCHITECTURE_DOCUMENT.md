@@ -269,7 +269,7 @@ Captures the interactions between external entities (API, Scraper, Flat Files, A
 ![Figure 5.1: Context Diagram (DFD Level 0)](assets/diagrams/dfd_level_0.png)
 
 ### Level 1: Subsystem Process Decomposition
-Decomposes the system into 1.0 Ingestion, 2.0 Validation, 3.0 Transformation, 4.0 Loading, and 5.0 Serving.
+Decomposes the system into six balanced processes: 1.0 Ingestion, 2.0 Validation, 3.0 Transformation, 4.0 Loading, 5.0 Serving, and 6.0 DLQ Monitoring & Alerting, with process-mediated store access.
 
 ![Figure 5.2: Level 1 Data Flow Diagram](assets/diagrams/dfd_level_1.png)
 

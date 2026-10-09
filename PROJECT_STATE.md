@@ -72,6 +72,12 @@ timeline
 - [x] [`docs/02_analysis_and_design/UI_UX_SPECIFICATION.md`](file:///home/panpo/Depi%20Project/docs/02_analysis_and_design/UI_UX_SPECIFICATION.md):
   - ASCII wireframe mockups for 3 analytical dashboards (Executive Sales, Product Margin, Customer Cohorts).
   - UI design tokens, typography, grid system, and WCAG 2.1 AA accessibility standards.
+- [x] [`docs/DEPI_Capstone_System_Design_Specification.pdf`](file:///home/panpo/Depi%20Project/docs/DEPI_Capstone_System_Design_Specification.pdf):
+  - Master IEEE/ISO-grade SRS and System Design Specification (28 pages).
+  - Formal Academic Standards Enforced: OMG UML 2.5, Yourdon/DeMarco DFD I/O balancing, Peter Chen (1976), and Ralph Kimball SCD Type 2 DDL synchronization.
+  - Dedicated full-width A4 Landscape pages for wide diagrams (Figures 3.2, 3.3, 4.1, 5.4, 5.7) with crystal-clear 10pt+ typography.
+  - Complete single-page containment for Activity Diagram (Figure 5.5) without cross-page splitting.
+  - Professional running academic header and numbered page footers with zero URL margins.
 
 ---
 

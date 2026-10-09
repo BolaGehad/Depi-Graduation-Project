@@ -82,6 +82,13 @@ skinparam componentStyle uml2
 skinparam backgroundColor #FAFAFA
 skinparam defaultFontName "Helvetica"
 
+package "Orchestration Subsystem (Apache Airflow)" {
+    [Airflow Scheduler] as Scheduler
+    [Airflow Web UI] as WebUI
+    [Airflow DAG Controller] as DagCtrl
+    Scheduler --> DagCtrl : Triggers Schedule
+}
+
 package "Ingestion Subsystem" {
     [REST API Extractor] as ApiExt
     [Web Scraper Extractor] as ScraperExt
@@ -110,28 +117,22 @@ package "Database Loading Subsystem" {
 }
 
 package "Storage Subsystem (PostgreSQL 16)" {
-    database "Bronze Schema" {
+    database "Bronze Schema\n(Raw Staging)" as BronzeDB {
         [stg_api_products_raw]
         [stg_customer_orders_raw]
     }
-    database "Silver Schema" {
+    database "Silver Schema\n(Quarantine DLQ)" as SilverDB {
         [stg_quarantine_records] as DLQ
     }
-    database "Gold Schema" {
+    database "Gold Schema\n(Dimensional Star)" as GoldDB {
         [fact_sales]
         [dim_customer]
         [dim_product]
         [dim_date]
     }
-    database "Audit Schema" {
+    database "Audit Schema\n(Pipeline Logs)" as AuditDB {
         [pipeline_execution_audit]
     }
-}
-
-package "Orchestration Subsystem (Apache Airflow)" {
-    [Airflow Scheduler] as Scheduler
-    [Airflow Web UI] as WebUI
-    [Airflow DAG Controller] as DagCtrl
 }
 
 package "Analytics & BI Subsystem" {
@@ -139,21 +140,27 @@ package "Analytics & BI Subsystem" {
     [Metabase / BI Dashboard] as BiApp
 }
 
-' Interactions
-IExt --> Bronze : Writes Raw Data
-Scheduler --> DagCtrl : Triggers Schedule
-DagCtrl --> IExt : Invokes Extraction
-DagCtrl --> IVal : Invokes Validation
-IVal --> Bronze : Reads Staging
-IVal --> DLQ : Quarantines Corrupt Rows
-IVal --> ITrf : Passes Valid Data
-ITrf --> DedupEngine : Standardizes
-ITrf --> KeyMapper : Resolves Surrogate Keys
-ITrf --> ILoad : Prepares Gold Tuples
-ILoad --> Gold : Executes UPSERT
-DagCtrl --> Audit : Records Telemetry
-Gold --> SqlViews : Computes Aggregations
-SqlViews --> BiApp : Serves Metrics
+' Orchestration Control
+DagCtrl ..> IExt : <<invokes>>
+DagCtrl ..> IVal : <<invokes>>
+DagCtrl ..> ITrf : <<invokes>>
+DagCtrl ..> ILoad : <<invokes>>
+DagCtrl ..> AuditDB : <<logs telemetry>>
+
+' Data Processing & Storage Dependencies
+IExt ..> BronzeDB : <<writes raw>>
+IVal ..> BronzeDB : <<reads staging>>
+IVal ..> SilverDB : <<quarantines corrupt>>
+IVal ..> ITrf : <<passes valid data>>
+
+ITrf ..> DedupEngine : <<standardizes>>
+ITrf ..> KeyMapper : <<resolves keys>>
+ITrf ..> ILoad : <<prepares tuples>>
+
+ILoad ..> GoldDB : <<executes UPSERT>>
+
+SqlViews ..> GoldDB : <<queries aggregations>>
+BiApp ..> SqlViews : <<serves metrics>>
 
 @enduml
 ```
@@ -239,11 +246,11 @@ HostSql ..> C_SCHED : <<bind mount>> /opt/airflow/sql
 HostData ..> C_SCHED : <<bind mount>> /opt/airflow/data
 VolDb ..> C_DB : <<volume>> /var/lib/postgresql/data
 
-' Network Connections
-C_SCHED -- D_NET
-C_WEB -- D_NET
-C_DB -- D_NET
-C_PGA -- D_NET
+' Explicit Bridge Network Connections
+C_SCHED -down- D_NET : "connects"
+C_DB -down- D_NET : "connects (postgres:5432)"
+C_WEB -down- D_NET : "connects"
+C_PGA -down- D_NET : "connects to postgres:5432"
 
 ' Port Forwards
 C_WEB ..> P_WEB : 8080:8080

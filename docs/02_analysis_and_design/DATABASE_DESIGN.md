@@ -262,6 +262,9 @@ erDiagram
         varchar country
         date registration_date
         boolean is_active
+        timestamptz _valid_from
+        timestamptz _valid_to
+        boolean _is_current
         timestamptz loaded_at
     }
 

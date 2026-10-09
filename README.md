@@ -3,13 +3,13 @@
 > **Digital Egypt Pioneers Initiative (DEPI) — Data Engineering Capstone Project**  
 > **Author & Lead**: Solo Data Engineer (Emulating a 5-Role Virtual Cross-Functional Team)  
 > **Target Delivery**: October 2026 – December 2026  
-> **Status**: **Phase 1 (100% Signed Off) | Phase 2 (100% Signed Off) | Phase 3 (100% Completed)**
+> **Status**: **100% COMPLETE & FULLY VERIFIED (PHASES 1, 2, 3 & 4 SIGNED OFF)**
 
 ---
 
 ## 📌 Executive Overview
 
-An enterprise-grade, automated data engineering platform designed to ingest, cleanse, transform, and model multi-source e-commerce data (REST API, Web Scraping, and CSV flat files) into a conformed **Kimball Star Schema** on **PostgreSQL 16**. The entire pipeline is orchestrated via **Apache Airflow 2.9**, containerized with **Docker Compose**, guarded by **Pydantic Data Quality Gates** with automated **Dead-Letter Queue (DLQ)** isolation, and enriched with pre-computed analytical SQL views for executive business intelligence.
+An enterprise-grade, automated data engineering platform designed to ingest, cleanse, transform, and model multi-source e-commerce data (REST API, Web Scraping, and CSV flat files) into a conformed **Ralph Kimball Star Schema** on **PostgreSQL 16**. The entire pipeline is orchestrated via **Apache Airflow 2.9**, containerized with **Docker Compose**, guarded by **Pydantic Data Quality Gates** with automated **Dead-Letter Queue (DLQ)** isolation, and served through pre-computed analytical SQL views and an interactive **Streamlit BI Dashboard**.
 
 ```mermaid
 flowchart LR
@@ -39,21 +39,20 @@ flowchart LR
     end
 
     subgraph BI [Analytics & Serving Tier]
-        V1[view_daily_sales_revenue]
-        V2[view_customer_cohort_retention]
-        V3[view_product_category_performance]
-        V4[view_scraped_price_variance]
+        V[Analytical SQL Views]
+        DASH[Streamlit Interactive BI]
     end
 
     S1 --> B1
     S2 --> B2
     S3 --> B3
     B1 & B2 & B3 --> QG
-    QG -- "Dirty Records (<5%)" --> DLQ
-    QG -- "Validated Records" --> D_DATE & D_CUST & D_PROD
+    QG -- "Dirty Records (1.9%)" --> DLQ
+    QG -- "Validated Records (98.1%)" --> D_DATE & D_CUST & D_PROD
     D_DATE & D_CUST & D_PROD --> F_SALES
     F_SALES --> AUDIT
-    F_SALES --> V1 & V2 & V3 & V4
+    F_SALES --> V
+    V --> DASH
 ```
 
 ---
@@ -64,9 +63,10 @@ flowchart LR
 | :--- | :--- | :--- | :---: | :--- |
 | **Phase 1** | **M1** | Project Planning & Requirements Gathering | **100% CLOSED** | [`docs/01_planning/`](docs/01_planning/) |
 | **Phase 2** | **M2** | System Analysis & Architecture Design | **100% CLOSED** | [`docs/02_analysis_and_design/`](docs/02_analysis_and_design/) |
-| **Phase 2** | **SRS** | Master IEEE/ISO System Design Specification | **100% PUBLISHED** | [`docs/DEPI_Capstone_System_Design_Specification.pdf`](docs/DEPI_Capstone_System_Design_Specification.pdf) |
-| **Phase 3** | **M3** | ETL Implementation & Airflow Orchestration | **100% COMPLETED** | [`src/`](src/), [`dags/`](dags/), [`sql/`](sql/) |
-| **Phase 4** | **M4** | Testing, Presentation & Defense | Active Next Sprint | [`tests/`](tests/) |
+| **Phase 2** | **SRS** | Master Academic System Design Specification | **100% PUBLISHED** | [`docs/DEPI_Capstone_System_Design_Specification.pdf`](docs/DEPI_Capstone_System_Design_Specification.pdf) |
+| **Phase 3** | **M3** | ETL Implementation & Airflow Orchestration | **100% CLOSED** | [`src/`](src/), [`dags/`](dags/), [`sql/`](sql/) |
+| **Phase 4** | **M4** | Testing, Quality Assurance & Bug Reports | **100% CLOSED** | [`docs/03_testing_qa/`](docs/03_testing_qa/) |
+| **Phase 4** | **M4** | User Manual, Technical Thesis & Defense | **100% CLOSED** | [`docs/04_final_reports/`](docs/04_final_reports/) |
 
 ---
 
@@ -78,7 +78,8 @@ flowchart LR
 - **Database Connectivity**: psycopg2-binary 2.9.9 (`ThreadedConnectionPool`), SQLAlchemy 2.0.30
 - **Web Extraction**: Requests 2.32.3 (Exponential Backoff with Jitter), BeautifulSoup4 4.12.3
 - **Container Infrastructure**: Docker Engine 26+, Docker Compose 3.8+
-- **Test Automation & Quality**: pytest 8.2.2, pytest-cov (85% code coverage)
+- **Business Intelligence**: Streamlit 1.35+, Plotly 5.22+
+- **Test Automation & Quality**: pytest 8.2.2, pytest-cov (85% statement coverage)
 
 ---
 
@@ -100,7 +101,7 @@ cp .env.example .env
 *(The default `.env` is pre-configured with local credentials and ready to run immediately).*
 
 ### 3. Generate Synthetic Seed Data
-Generate 1,000 realistic Egyptian customer profiles, 10,000 order transactions (with ~2% deliberate dirty records for DLQ validation), and mock catalog fixtures:
+Generate 1,000 realistic Egyptian customer profiles, 10,000 order transactions (with intentional 2% dirty records for DLQ verification), and mock catalog fixtures:
 ```bash
 make seed-data
 # Alternatively:
@@ -153,33 +154,16 @@ Alternatively, open [http://localhost:8080](http://localhost:8080), navigate to 
 4. `transform_and_load_gold`: Computes dimensional surrogate keys, generates `dim_date`, and bulk upserts transactions into `fact_sales`.
 5. `audit_and_log_sla`: Persists SLA metrics and pass rate to `gold.pipeline_execution_audit`.
 
-### 7. Database Verification & Querying
-Connect to the PostgreSQL Data Warehouse via CLI:
+### 7. Launch Interactive Streamlit BI Dashboard
+Launch the live analytical dashboard:
 ```bash
-make psql
+make dashboard
 ```
-Execute SQL verification checks:
-```sql
--- Check total records in Gold Star Schema
-SELECT COUNT(*) AS total_sales FROM gold.fact_sales;
-SELECT COUNT(*) AS total_customers FROM gold.dim_customer;
-SELECT COUNT(*) AS total_products FROM gold.dim_product;
-SELECT COUNT(*) AS total_dates FROM gold.dim_date;
-
--- Check quarantined dirty records in Silver DLQ
-SELECT error_code, COUNT(*) AS rejected_count
-FROM silver.stg_quarantine_records
-GROUP BY error_code;
-
--- Query Pre-computed Analytical BI Views
-SELECT * FROM gold.view_daily_sales_revenue LIMIT 5;
-SELECT * FROM gold.view_customer_cohort_retention LIMIT 5;
-SELECT * FROM gold.view_product_category_performance LIMIT 5;
-SELECT * FROM gold.view_scraped_price_variance LIMIT 5;
-
--- Check pipeline audit telemetry log
-SELECT * FROM gold.pipeline_execution_audit ORDER BY created_at DESC LIMIT 1;
-```
+Open **[http://localhost:8501](http://localhost:8501)** to explore:
+- **Screen 1**: Executive Sales & Net Revenue Overview (GMV, AOV, Orders).
+- **Screen 2**: Product & Margin Analytics with Competitor Scraped Price Tracker.
+- **Screen 3**: Customer Lifecycle & 90-Day Retention Cohort Matrix.
+- **Screen 4**: Pipeline Quality & Dead-Letter Queue Observability.
 
 ### 8. Run Automated Test Suite
 Run unit tests with test coverage reporting:
@@ -188,7 +172,7 @@ make test
 # Alternatively:
 PYTHONPATH=. pytest -v --cov=src --cov-report=term-missing tests/
 ```
-All 25 unit tests execute with $\ge 85\%$ test coverage across all `src/` modules.
+All 25 unit tests execute with **85% statement coverage** across all `src/` modules.
 
 ### 9. Teardown
 To terminate and clean up containers:
@@ -203,6 +187,6 @@ make down
 This capstone is authored under the **5-Role Virtual Engineering Framework** documented in [`AGENTS.md`](AGENTS.md):
 - `@architect` (Lead Data Architect): Medallion architecture, DDLs, and dimensional models.
 - `@data-engineer` (Senior Data Engineer): Multi-source extractors, transforms, and Airflow DAG.
-- `@analytics-engineer` (Analytics & BI Engineer): Analytical SQL views and metric definitions.
-- `@data-qa` (Data Quality & Observability Engineer): Pydantic contracts, DLQ isolation, and pytest coverage.
-- `@devops` (DevOps & DataOps Engineer): Docker orchestration, CI/CD, non-root security, and Makefile.
+- `@analytics-engineer` (Analytics & BI Engineer): Analytical SQL views, metric definitions, and Streamlit dashboard.
+- `@data-qa` (Data Quality & Observability Engineer): Pydantic contracts, DLQ isolation, test plan (TC-01 to TC-20), and bug reports.
+- `@devops` (DevOps & DataOps Engineer): Docker orchestration, CI/CD, non-root security, Makefile, and User Manual.

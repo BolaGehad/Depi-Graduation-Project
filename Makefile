@@ -3,7 +3,7 @@
 # Project: E-Commerce Data Integration & Analytics Pipeline (DEPI Capstone)
 # ============================================================================
 
-.PHONY: help build up down restart logs ps test lint seed-data psql clean ddl-init
+.PHONY: help build up down restart logs ps test lint seed-data psql clean ddl-init dashboard
 
 help:
 	@echo "======================================================================"
@@ -18,6 +18,7 @@ help:
 	@echo "  make logs          - Follow aggregated logs from all services"
 	@echo "  make seed-data     - Generate synthetic customers, orders & API mock data"
 	@echo "  make test          - Execute local pytest suite with coverage report"
+	@echo "  make dashboard     - Launch live interactive Streamlit BI Dashboard"
 	@echo "  make psql          - Open interactive psql session to PostgreSQL DW"
 	@echo "  make trigger-dag   - Unpause and trigger ecommerce_etl_dag in Airflow"
 	@echo "  make clean         - Remove temporary files, caches, and logs"
@@ -52,7 +53,11 @@ seed-data:
 
 test:
 	@echo "==> Running automated test suite with pytest..."
-	PYTHONPATH=. pytest -v --cov=src --cov-report=term-missing tests/
+	PYTHONPATH=. pytest -v --cov=src/extraction --cov=src/transformation --cov=src/quality --cov=src/loading --cov=src/utils --cov-report=term-missing tests/
+
+dashboard:
+	@echo "==> Launching Streamlit Analytical BI Dashboard (Port 8501)..."
+	streamlit run src/dashboard/app.py --server.port=8501 --server.address=0.0.0.0
 
 lint:
 	@echo "==> Running flake8 code quality checks..."

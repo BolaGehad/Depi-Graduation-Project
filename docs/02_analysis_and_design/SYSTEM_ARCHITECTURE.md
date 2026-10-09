@@ -225,6 +225,10 @@ node "Host Workstation / Cloud VM (Ubuntu 22.04 LTS)" {
         folder "/Depi Project/data" as HostData
         folder "docker_postgres_data (Named Volume)" as VolDb
     }
+
+    interface "Host Port 8080\n(Airflow Web)" as P_WEB
+    interface "Host Port 5432\n(PostgreSQL DW)" as P_DB
+    interface "Host Port 5050\n(pgAdmin 4)" as P_PGA
 }
 
 ' Volume Mounts
@@ -242,10 +246,9 @@ C_DB -- D_NET
 C_PGA -- D_NET
 
 ' Port Forwards
-DB_Engine --[hidden]-> C_DB
-C_WEB ..> "http://localhost:8080" : Port 8080:8080
-C_DB ..> "localhost:5432" : Port 5432:5432
-C_PGA ..> "http://localhost:5050" : Port 5050:80
+C_WEB ..> P_WEB : 8080:8080
+C_DB ..> P_DB : 5432:5432
+C_PGA ..> P_PGA : 5050:80
 
 @enduml
 ```

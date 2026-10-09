@@ -54,151 +54,156 @@ Peter Chen’s 1976 Entity-Relationship model represents data independently of p
   - **Identifying Relationships** (for weak entities) use **Double Diamonds**.
 - **Cardinalities & Participation** are indicated on lines connecting entities to relationships with structural constraints: $(min, max)$ or $1:1, 1:N, M:N$.
 
-### 2.1 PlantUML Conceptual Chen ERD Specification
+### 2.1 Graphviz Conceptual Chen ERD Specification
 
-Below is the complete, compilable PlantUML specification rendering the Peter Chen ERD for the e-commerce domain:
+Below is the complete, compilable Graphviz (DOT) specification rendering the formal Peter Chen ERD for the e-commerce domain:
 
-```plantuml
-@startuml
-skinparam handwritten false
-skinparam defaultFontName "Helvetica"
-skinparam defaultFontSize 12
+```dot
+graph ChenERD {
+    layout=dot;
+    fontname="Helvetica";
+    fontsize=14;
+    nodesep=0.5;
+    ranksep=0.8;
+    dpi=200;
 
-skinparam rectangle {
-    BackgroundColor #E1F5FE
-    BorderColor #0288D1
-    BorderThickness 2
+    // Node Defaults
+    node [fontname="Helvetica", fontsize=11];
+    edge [fontname="Helvetica", fontsize=10];
+
+    // Entity Styles
+    node [shape=box, style="filled,bold", fillcolor="#E1F5FE", color="#0288D1", penwidth=2, height=0.5, width=1.4];
+    CUSTOMER [label="CUSTOMER"];
+    ORDER [label="ORDER"];
+    PRODUCT [label="PRODUCT"];
+    CATEGORY [label="CATEGORY"];
+    SUPPLIER_API [label="SUPPLIER_API"];
+    PAYMENT [label="PAYMENT"];
+
+    // Weak Entity
+    node [shape=box, peripheries=2, fillcolor="#E1F5FE", color="#0288D1", penwidth=2];
+    ORDER_ITEM [label="ORDER_ITEM"];
+
+    // Relationship Styles
+    node [shape=diamond, peripheries=1, style="filled,bold", fillcolor="#FFF9C4", color="#FBC02D", penwidth=2, height=0.6, width=1.5];
+    PLACES [label="PLACES"];
+    INCLUDES [label="INCLUDES"];
+    BELONGS_TO [label="BELONGS_TO"];
+    SUPPLIES [label="SUPPLIES"];
+    SETTLES [label="SETTLES"];
+
+    // Identifying Relationship (Double Diamond)
+    node [shape=diamond, peripheries=2, fillcolor="#FFF9C4", color="#FBC02D", penwidth=2];
+    CONTAINS [label="CONTAINS"];
+
+    // Regular Attributes
+    node [shape=ellipse, peripheries=1, style=filled, fillcolor="#ECEFF1", color="#455A64", penwidth=1.5, height=0.35, width=1.1];
+    c_fn [label="first_name"];
+    c_ln [label="last_name"];
+    c_name [label="name"];
+    c_email [label="email"];
+    o_date [label="order_date"];
+    o_status [label="status"];
+    oi_qty [label="quantity"];
+    oi_price [label="unit_price"];
+    p_title [label="title"];
+    p_price [label="base_price"];
+    p_stock [label="stock_qty"];
+    cat_name [label="category_name"];
+    cat_desc [label="description"];
+    s_vendor [label="vendor_name"];
+    s_url [label="api_endpoint"];
+    pay_meth [label="payment_method"];
+    pay_amt [label="amount"];
+    pay_time [label="payment_timestamp"];
+
+    // Key Attributes (Underlined)
+    node [shape=ellipse, peripheries=1, style=filled, fillcolor="#ECEFF1", color="#455A64", penwidth=2];
+    c_id [label=<<u>customer_id</u>>];
+    o_id [label=<<u>order_id</u>>];
+    oi_seq [label=<<u>item_seq_no</u>>];
+    p_id [label=<<u>product_id</u>>];
+    cat_id [label=<<u>category_id</u>>];
+    s_id [label=<<u>supplier_id</u>>];
+    pay_id [label=<<u>payment_id</u>>];
+
+    // Multivalued Attributes (Double Ellipse)
+    node [shape=ellipse, peripheries=2, style=filled, fillcolor="#ECEFF1", color="#455A64", penwidth=1.5];
+    c_phones [label="phone_numbers"];
+
+    // Derived Attributes (Dashed Ellipse)
+    node [shape=ellipse, peripheries=1, style="dashed,filled", fillcolor="#ECEFF1", color="#455A64", penwidth=1.5];
+    c_spend [label="total_spend"];
+    o_total [label="total_amount"];
+    oi_subtotal [label="item_subtotal"];
+    p_avail [label="is_available"];
+
+    // Customer Connections
+    CUSTOMER -- c_id;
+    CUSTOMER -- c_name;
+    c_name -- c_fn;
+    c_name -- c_ln;
+    CUSTOMER -- c_email;
+    CUSTOMER -- c_phones;
+    CUSTOMER -- c_spend;
+
+    // Order Connections
+    ORDER -- o_id;
+    ORDER -- o_date;
+    ORDER -- o_status;
+    ORDER -- o_total;
+
+    // OrderItem Connections
+    ORDER_ITEM -- oi_seq;
+    ORDER_ITEM -- oi_qty;
+    ORDER_ITEM -- oi_price;
+    ORDER_ITEM -- oi_subtotal;
+
+    // Product Connections
+    PRODUCT -- p_id;
+    PRODUCT -- p_title;
+    PRODUCT -- p_price;
+    PRODUCT -- p_stock;
+    PRODUCT -- p_avail;
+
+    // Category Connections
+    CATEGORY -- cat_id;
+    CATEGORY -- cat_name;
+    CATEGORY -- cat_desc;
+
+    // Supplier Connections
+    SUPPLIER_API -- s_id;
+    SUPPLIER_API -- s_vendor;
+    SUPPLIER_API -- s_url;
+
+    // Payment Connections
+    PAYMENT -- pay_id;
+    PAYMENT -- pay_meth;
+    PAYMENT -- pay_amt;
+    PAYMENT -- pay_time;
+
+    // Entity - Relationship Connections with Cardinalities
+    CUSTOMER -- PLACES [label=" 1 (1,1)", len=1.5];
+    PLACES -- ORDER [label=" N (0,N)", len=1.5];
+
+    ORDER -- CONTAINS [label=" 1 (1,1)", len=1.5];
+    CONTAINS -- ORDER_ITEM [label=" N (1,N)", len=1.5];
+
+    ORDER_ITEM -- INCLUDES [label=" N (1,1)", len=1.5];
+    INCLUDES -- PRODUCT [label=" 1 (1,N)", len=1.5];
+
+    ORDER -- SETTLES [label=" 1 (1,1)", len=1.5];
+    SETTLES -- PAYMENT [label=" 1 (1,1)", len=1.5];
+
+    PRODUCT -- BELONGS_TO [label=" N (1,1)", len=1.5];
+    BELONGS_TO -- CATEGORY [label=" 1 (1,N)", len=1.5];
+
+    SUPPLIER_API -- SUPPLIES [label=" 1 (0,N)", len=1.5];
+    SUPPLIES -- PRODUCT [label=" N (1,1)", len=1.5];
 }
-
-skinparam diamond {
-    BackgroundColor #FFF9C4
-    BorderColor #FBC02D
-    BorderThickness 2
-}
-
-' Entity Definitions
-rectangle "CUSTOMER" as Customer
-rectangle "ORDER" as Order
-rectangle "PRODUCT" as Product
-rectangle "CATEGORY" as Category
-rectangle "SUPPLIER_API" as Supplier
-rectangle "PAYMENT" as Payment
-rectangle "ORDER_ITEM" as OrderItem <<weak>>
-
-' Relationship Diamonds
-diamond "PLACES" as Places
-diamond "CONTAINS" as Contains <<identifying>>
-diamond "INCLUDES" as Includes
-diamond "BELONGS_TO" as BelongsTo
-diamond "SUPPLIES" as Supplies
-diamond "SETTLES" as Settles
-
-' Customer Attributes
-node "<u>customer_id</u>" as c_id
-node "name" as c_name
-node "first_name" as c_fn
-node "last_name" as c_ln
-node "email" as c_email
-node "address" as c_addr
-node "street" as c_street
-node "city" as c_city
-node "country" as c_country
-node "{{phone_numbers}}" as c_phones
-node "- - total_spend - -" as c_spend
-
-Customer -- c_id
-Customer -- c_name
-c_name -- c_fn
-c_name -- c_ln
-Customer -- c_email
-Customer -- c_addr
-c_addr -- c_street
-c_addr -- c_city
-c_addr -- c_country
-Customer -- c_phones
-Customer -- c_spend
-
-' Order Attributes
-node "<u>order_id</u>" as o_id
-node "order_date" as o_date
-node "status" as o_status
-node "- - total_amount - -" as o_total
-
-Order -- o_id
-Order -- o_date
-Order -- o_status
-Order -- o_total
-
-' OrderItem Attributes (Weak Entity)
-node "<u>item_seq_no</u>" as oi_seq
-node "quantity" as oi_qty
-node "unit_price" as oi_price
-node "- - item_subtotal - -" as oi_subtotal
-
-OrderItem -- oi_seq
-OrderItem -- oi_qty
-OrderItem -- oi_price
-OrderItem -- oi_subtotal
-
-' Product Attributes
-node "<u>product_id</u>" as p_id
-node "title" as p_title
-node "base_price" as p_price
-node "stock_qty" as p_stock
-node "- - is_available - -" as p_avail
-
-Product -- p_id
-Product -- p_title
-Product -- p_price
-Product -- p_stock
-Product -- p_avail
-
-' Category Attributes
-node "<u>category_id</u>" as cat_id
-node "category_name" as cat_name
-
-Category -- cat_id
-Category -- cat_name
-
-' Supplier Attributes
-node "<u>supplier_id</u>" as s_id
-node "api_endpoint" as s_endpoint
-
-Supplier -- s_id
-Supplier -- s_endpoint
-
-' Payment Attributes
-node "<u>payment_id</u>" as pay_id
-node "payment_method" as pay_method
-node "amount" as pay_amt
-node "payment_timestamp" as pay_time
-
-Payment -- pay_id
-Payment -- pay_method
-Payment -- pay_amt
-Payment -- pay_time
-
-' Entity-Relationship Connections with Cardinalities
-Customer "1 (1,1)" -- Places
-Places -- "N (0,N)" Order
-
-Order "1 (1,1)" -- Contains
-Contains -- "N (1,N)" OrderItem
-
-OrderItem "N (1,1)" -- Includes
-Includes -- "1 (1,N)" Product
-
-Product "N (1,1)" -- BelongsTo
-BelongsTo -- "1 (1,N)" Category
-
-Supplier "1 (0,N)" -- Supplies
-Supplies -- "N (1,1)" Product
-
-Order "1 (1,1)" -- Settles
-Settles -- "1 (1,1)" Payment
-
-@enduml
 ```
+
+![Figure 2.1: Conceptual Peter Chen ERD](../assets/diagrams/chen_erd.png)
 
 ### 2.2 Textual Chen Entity-Relationship Specification Table
 

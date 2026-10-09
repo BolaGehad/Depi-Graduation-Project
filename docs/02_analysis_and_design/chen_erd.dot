@@ -1,0 +1,142 @@
+graph ChenERD {
+    layout=dot;
+    fontname="Helvetica";
+    fontsize=14;
+    nodesep=0.5;
+    ranksep=0.8;
+    dpi=200;
+
+    // Node Defaults
+    node [fontname="Helvetica", fontsize=11];
+    edge [fontname="Helvetica", fontsize=10];
+
+    // Entity Styles
+    node [shape=box, style="filled,bold", fillcolor="#E1F5FE", color="#0288D1", penwidth=2, height=0.5, width=1.4];
+    CUSTOMER [label="CUSTOMER"];
+    ORDER [label="ORDER"];
+    PRODUCT [label="PRODUCT"];
+    CATEGORY [label="CATEGORY"];
+    SUPPLIER_API [label="SUPPLIER_API"];
+    PAYMENT [label="PAYMENT"];
+
+    // Weak Entity
+    node [shape=box, peripheries=2, fillcolor="#E1F5FE", color="#0288D1", penwidth=2];
+    ORDER_ITEM [label="ORDER_ITEM"];
+
+    // Relationship Styles
+    node [shape=diamond, peripheries=1, style="filled,bold", fillcolor="#FFF9C4", color="#FBC02D", penwidth=2, height=0.6, width=1.5];
+    PLACES [label="PLACES"];
+    INCLUDES [label="INCLUDES"];
+    BELONGS_TO [label="BELONGS_TO"];
+    SUPPLIES [label="SUPPLIES"];
+    SETTLES [label="SETTLES"];
+
+    // Identifying Relationship (Double Diamond)
+    node [shape=diamond, peripheries=2, fillcolor="#FFF9C4", color="#FBC02D", penwidth=2];
+    CONTAINS [label="CONTAINS"];
+
+    // Regular Attributes
+    node [shape=ellipse, peripheries=1, style=filled, fillcolor="#ECEFF1", color="#455A64", penwidth=1.5, height=0.35, width=1.1];
+    c_fn [label="first_name"];
+    c_ln [label="last_name"];
+    c_name [label="name"];
+    c_email [label="email"];
+    o_date [label="order_date"];
+    o_status [label="status"];
+    oi_qty [label="quantity"];
+    oi_price [label="unit_price"];
+    p_title [label="title"];
+    p_price [label="base_price"];
+    p_stock [label="stock_qty"];
+    cat_name [label="category_name"];
+    cat_desc [label="description"];
+    s_vendor [label="vendor_name"];
+    s_url [label="api_endpoint"];
+    pay_meth [label="payment_method"];
+    pay_amt [label="amount"];
+    pay_time [label="payment_timestamp"];
+
+    // Key Attributes (Underlined)
+    node [shape=ellipse, peripheries=1, style=filled, fillcolor="#ECEFF1", color="#455A64", penwidth=2];
+    c_id [label=<<u>customer_id</u>>];
+    o_id [label=<<u>order_id</u>>];
+    oi_seq [label=<<u>item_seq_no</u>>];
+    p_id [label=<<u>product_id</u>>];
+    cat_id [label=<<u>category_id</u>>];
+    s_id [label=<<u>supplier_id</u>>];
+    pay_id [label=<<u>payment_id</u>>];
+
+    // Multivalued Attributes (Double Ellipse)
+    node [shape=ellipse, peripheries=2, style=filled, fillcolor="#ECEFF1", color="#455A64", penwidth=1.5];
+    c_phones [label="phone_numbers"];
+
+    // Derived Attributes (Dashed Ellipse)
+    node [shape=ellipse, peripheries=1, style="dashed,filled", fillcolor="#ECEFF1", color="#455A64", penwidth=1.5];
+    c_spend [label="total_spend"];
+    o_total [label="total_amount"];
+    oi_subtotal [label="item_subtotal"];
+    p_avail [label="is_available"];
+
+    // Customer Connections
+    CUSTOMER -- c_id;
+    CUSTOMER -- c_name;
+    c_name -- c_fn;
+    c_name -- c_ln;
+    CUSTOMER -- c_email;
+    CUSTOMER -- c_phones;
+    CUSTOMER -- c_spend;
+
+    // Order Connections
+    ORDER -- o_id;
+    ORDER -- o_date;
+    ORDER -- o_status;
+    ORDER -- o_total;
+
+    // OrderItem Connections
+    ORDER_ITEM -- oi_seq;
+    ORDER_ITEM -- oi_qty;
+    ORDER_ITEM -- oi_price;
+    ORDER_ITEM -- oi_subtotal;
+
+    // Product Connections
+    PRODUCT -- p_id;
+    PRODUCT -- p_title;
+    PRODUCT -- p_price;
+    PRODUCT -- p_stock;
+    PRODUCT -- p_avail;
+
+    // Category Connections
+    CATEGORY -- cat_id;
+    CATEGORY -- cat_name;
+    CATEGORY -- cat_desc;
+
+    // Supplier Connections
+    SUPPLIER_API -- s_id;
+    SUPPLIER_API -- s_vendor;
+    SUPPLIER_API -- s_url;
+
+    // Payment Connections
+    PAYMENT -- pay_id;
+    PAYMENT -- pay_meth;
+    PAYMENT -- pay_amt;
+    PAYMENT -- pay_time;
+
+    // Entity - Relationship Connections with Cardinalities
+    CUSTOMER -- PLACES [label=" 1 (1,1)", len=1.5];
+    PLACES -- ORDER [label=" N (0,N)", len=1.5];
+
+    ORDER -- CONTAINS [label=" 1 (1,1)", len=1.5];
+    CONTAINS -- ORDER_ITEM [label=" N (1,N)", len=1.5];
+
+    ORDER_ITEM -- INCLUDES [label=" N (1,1)", len=1.5];
+    INCLUDES -- PRODUCT [label=" 1 (1,N)", len=1.5];
+
+    ORDER -- SETTLES [label=" 1 (1,1)", len=1.5];
+    SETTLES -- PAYMENT [label=" 1 (1,1)", len=1.5];
+
+    PRODUCT -- BELONGS_TO [label=" N (1,1)", len=1.5];
+    BELONGS_TO -- CATEGORY [label=" 1 (1,N)", len=1.5];
+
+    SUPPLIER_API -- SUPPLIES [label=" 1 (0,N)", len=1.5];
+    SUPPLIES -- PRODUCT [label=" N (1,1)", len=1.5];
+}

@@ -1,0 +1,29 @@
+# ============================================================================
+# DEPI Capstone Project: E-Commerce Data Integration & Analytics Pipeline
+# Production Python Dependencies
+# Python Version: 3.11+
+# ============================================================================
+
+# Workflow Orchestration
+apache-airflow==2.9.2
+
+# Database Connectivity & Drivers
+psycopg2-binary==2.9.9
+sqlalchemy==2.0.30
+
+# Data Manipulation & Validation
+pandas==2.2.2
+pydantic==2.7.4
+pydantic-settings==2.2.1
+
+# HTTP Extraction & Scraping
+requests==2.32.3
+beautifulsoup4==4.12.3
+
+# Testing & Quality Assurance
+pytest==8.2.2
+pytest-cov==5.0.0
+
+# Logging & Environment Management
+python-dotenv==1.0.1
+colorlog==6.8.2

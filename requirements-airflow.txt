@@ -1,0 +1,12 @@
+# Dependencies needed by the Airflow extraction and warehouse runtime.
+# Dashboard and test-only dependencies remain in requirements.txt.
+apache-airflow==2.9.2
+psycopg2-binary==2.9.9
+sqlalchemy>=1.4.36,<2.0.0
+pandas==2.1.4
+pydantic==2.7.4
+pydantic-settings==2.2.1
+requests==2.31.0
+beautifulsoup4==4.12.3
+python-dotenv==1.0.1
+colorlog>=4.0.2,<5.0

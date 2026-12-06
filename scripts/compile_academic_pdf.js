@@ -19,11 +19,11 @@ let html = fs.readFileSync(TEMP_HTML, 'utf8');
 html = html.replace(/<style>[\s\S]*?<\/style>/i, '');
 
 // Convert images to base64 Data URIs to eliminate file loading and path issues
-const DIAGRAMS_DIR = path.join(DOCS_DIR, 'assets', 'diagrams');
-const imgRegex = /<img\s+src="assets\/diagrams\/([^"]+)"([^>]*)>/g;
+const ASSETS_DIR = path.join(DOCS_DIR, 'assets');
+const imgRegex = /<img\s+src="assets\/(diagrams|screenshots)\/([^"]+)"([^>]*)>/g;
 
-html = html.replace(imgRegex, (match, filename, rest) => {
-    const fullPath = path.join(DIAGRAMS_DIR, filename);
+html = html.replace(imgRegex, (match, subdir, filename, rest) => {
+    const fullPath = path.join(ASSETS_DIR, subdir, filename);
     if (fs.existsSync(fullPath)) {
         const ext = path.extname(filename).slice(1);
         const base64 = fs.readFileSync(fullPath).toString('base64');

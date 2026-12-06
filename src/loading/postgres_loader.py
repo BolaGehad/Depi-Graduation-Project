@@ -8,7 +8,7 @@ atomic dimensional UPSERTs, and idempotent fact_sales bulk loading via psycopg2 
 
 import json
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 import pandas as pd
 try:
     import psycopg2
@@ -40,13 +40,29 @@ class PostgresDataLoader:
         self.db_connection_uri: str = db_connection_uri
         self.connection_pool: DatabasePoolManager = DatabasePoolManager(db_connection_uri)
 
-    def stage_raw_data(self, table_name: str, df: pd.DataFrame) -> int:
+    @staticmethod
+    def _chunk_dataframe(df: pd.DataFrame, chunk_size: int = 10000):
         """
-        Stages raw extracted data into Bronze tier landing tables.
+        Yields chunked DataFrame slices to strictly constrain Python process memory (< 400 MB).
+
+        Args:
+            df: Input DataFrame to chunk
+            chunk_size: Maximum row count per generator slice (defaults to 10000)
+        """
+        total = len(df)
+        for i in range(0, total, chunk_size):
+            yield df.iloc[i : i + chunk_size]
+
+    def stage_raw_data(
+        self, table_name: str, df: pd.DataFrame, replace_batch: bool = True
+    ) -> int:
+        """
+        Stages raw extracted data into Bronze tier landing tables using chunked generators.
 
         Args:
             table_name: Target staging table name (e.g. 'bronze.stg_api_products_raw')
             df: Ingested raw DataFrame
+            replace_batch: Whether to delete existing rows for the same _batch_id first
 
         Returns:
             int: Number of rows successfully staged
@@ -56,26 +72,43 @@ class PostgresDataLoader:
             return 0
 
         clean_table = table_name if "." in table_name else f"bronze.{table_name}"
+        if clean_table not in {
+            "bronze.stg_api_products_raw",
+            "bronze.stg_customer_orders_raw",
+            "bronze.stg_scraped_prices_raw",
+        }:
+            raise ValueError(f"Unsupported Bronze table: {clean_table}")
         logger.info("Staging %d raw records into %s...", len(df), clean_table)
+
+        batch_ids = sorted({str(value) for value in df.get("_batch_id", []) if pd.notna(value)})
 
         with get_db_connection(self.db_connection_uri) as conn:
             with conn.cursor() as cur:
+                # Replaying a known Airflow batch replaces that batch's Bronze rows atomically.
+                if replace_batch and batch_ids and "BATCH_UNKNOWN" not in batch_ids:
+                    cur.execute(
+                        f"DELETE FROM {clean_table} WHERE _batch_id = ANY(%s)", (batch_ids,)
+                    )
                 if "stg_api_products_raw" in clean_table:
                     query = """
                         INSERT INTO bronze.stg_api_products_raw (
                             source_endpoint, raw_payload, extracted_at, _batch_id
                         ) VALUES %s
                     """
-                    records = [
-                        (
-                            row.get("source_endpoint", "https://fakestoreapi.com/products"),
-                            Json(row.to_dict()),
-                            row.get("extracted_at", datetime.now(timezone.utc)),
-                            str(row.get("_batch_id", "BATCH_UNKNOWN")),
-                        )
-                        for _, row in df.iterrows()
-                    ]
-                    execute_values(cur, query, records)
+                    for chunk_df in self._chunk_dataframe(df, chunk_size=10000):
+                        records = [
+                            (
+                                row.get("source_endpoint", "https://fakestoreapi.com/products"),
+                                Json(
+                                    row.to_dict(),
+                                    dumps=lambda payload: json.dumps(payload, default=str),
+                                ),
+                                row.get("extracted_at", datetime.now(timezone.utc)),
+                                str(row.get("_batch_id", "BATCH_UNKNOWN")),
+                            )
+                            for _, row in chunk_df.iterrows()
+                        ]
+                        execute_values(cur, query, records, page_size=10000)
 
                 elif "stg_customer_orders_raw" in clean_table:
                     query = """
@@ -85,24 +118,25 @@ class PostgresDataLoader:
                             raw_payment_method, source_filename, extracted_at, _batch_id
                         ) VALUES %s
                     """
-                    records = [
-                        (
-                            str(row.get("order_id", "")),
-                            str(row.get("customer_id", "")),
-                            str(row.get("order_date", "")),
-                            str(row.get("product_id", "")),
-                            str(row.get("quantity", "")),
-                            str(row.get("unit_price", "")),
-                            str(row.get("discount", "")),
-                            str(row.get("order_status", "")),
-                            str(row.get("payment_method", "")),
-                            str(row.get("source_filename", "orders.csv")),
-                            row.get("extracted_at", datetime.now(timezone.utc)),
-                            str(row.get("_batch_id", "BATCH_UNKNOWN")),
-                        )
-                        for _, row in df.iterrows()
-                    ]
-                    execute_values(cur, query, records)
+                    for chunk_df in self._chunk_dataframe(df, chunk_size=10000):
+                        records = [
+                            (
+                                str(row.get("order_id", "")),
+                                str(row.get("customer_id", "")),
+                                str(row.get("order_date", "")),
+                                str(row.get("product_id", "")),
+                                str(row.get("quantity", "")),
+                                str(row.get("unit_price", "")),
+                                str(row.get("discount", "")),
+                                str(row.get("order_status", "")),
+                                str(row.get("payment_method", "")),
+                                str(row.get("source_filename", "orders.csv")),
+                                row.get("extracted_at", datetime.now(timezone.utc)),
+                                str(row.get("_batch_id", "BATCH_UNKNOWN")),
+                            )
+                            for _, row in chunk_df.iterrows()
+                        ]
+                        execute_values(cur, query, records, page_size=10000)
 
                 elif "stg_scraped_prices_raw" in clean_table:
                     query = """
@@ -111,28 +145,32 @@ class PostgresDataLoader:
                             scraped_at, _batch_id
                         ) VALUES %s
                     """
-                    records = [
-                        (
-                            str(row.get("scraped_url", "")),
-                            str(row.get("raw_title", "")),
-                            str(row.get("raw_price_text", "")),
-                            str(row.get("raw_availability", "")),
-                            row.get("scraped_at", datetime.now(timezone.utc)),
-                            str(row.get("_batch_id", "BATCH_UNKNOWN")),
-                        )
-                        for _, row in df.iterrows()
-                    ]
-                    execute_values(cur, query, records)
+                    for chunk_df in self._chunk_dataframe(df, chunk_size=10000):
+                        records = [
+                            (
+                                str(row.get("scraped_url", "")),
+                                str(row.get("raw_title", "")),
+                                str(row.get("raw_price_text", "")),
+                                str(row.get("raw_availability", "")),
+                                row.get("scraped_at", datetime.now(timezone.utc)),
+                                str(row.get("_batch_id", "BATCH_UNKNOWN")),
+                            )
+                            for _, row in chunk_df.iterrows()
+                        ]
+                        execute_values(cur, query, records, page_size=10000)
 
         logger.info("Successfully staged %d records into %s.", len(df), clean_table)
         return len(df)
 
-    def route_to_quarantine(self, quarantine_df: pd.DataFrame) -> int:
+    def route_to_quarantine(
+        self, quarantine_df: pd.DataFrame, replace_batch: bool = True
+    ) -> int:
         """
         Persists corrupted and failed records into the Silver Dead-Letter Queue (DLQ).
 
         Args:
             quarantine_df: DataFrame containing isolated malformed records
+            replace_batch: Whether to delete existing rows for the same _batch_id first
 
         Returns:
             int: Number of quarantined rows persisted
@@ -141,7 +179,13 @@ class PostgresDataLoader:
             logger.info("No records to quarantine.")
             return 0
 
-        logger.warning("Routing %d corrupted records to silver.stg_quarantine_records...", len(quarantine_df))
+        logger.warning(
+            "Routing %d corrupted records to silver.stg_quarantine_records...", len(quarantine_df)
+        )
+
+        batch_ids = sorted(
+            {str(value) for value in quarantine_df.get("_batch_id", []) if pd.notna(value)}
+        )
 
         query = """
             INSERT INTO silver.stg_quarantine_records (
@@ -151,34 +195,44 @@ class PostgresDataLoader:
             ) VALUES %s
         """
 
-        records = [
-            (
-                str(row.get("source_table", "UNKNOWN")),
-                str(row.get("source_record_identifier", "N/A")),
-                Json(row.get("raw_record_payload") if isinstance(row.get("raw_record_payload"), (dict, list)) else json.loads(str(row.get("raw_record_payload", "{}")))),
-                str(row.get("failure_stage", "VALIDATION")),
-                str(row.get("error_code", "ERR_UNKNOWN")),
-                str(row.get("error_message", "No message")),
-                str(row.get("failed_constraint", "none")),
-                row.get("quarantined_at", datetime.now(timezone.utc)),
-                str(row.get("_batch_id", "BATCH_UNKNOWN")),
-            )
-            for _, row in quarantine_df.iterrows()
-        ]
-
         with get_db_connection(self.db_connection_uri) as conn:
             with conn.cursor() as cur:
-                execute_values(cur, query, records)
+                # Keep retries idempotent for the affected run without touching other batches.
+                if replace_batch and batch_ids and "BATCH_UNKNOWN" not in batch_ids:
+                    cur.execute(
+                        "DELETE FROM silver.stg_quarantine_records WHERE _batch_id = ANY(%s)",
+                        (batch_ids,),
+                    )
+                for chunk_df in self._chunk_dataframe(quarantine_df, chunk_size=10000):
+                    records = [
+                        (
+                            str(row.get("source_table", "UNKNOWN")),
+                            str(row.get("source_record_identifier", "N/A")),
+                            Json(
+                                row.get("raw_record_payload")
+                                if isinstance(row.get("raw_record_payload"), (dict, list))
+                                else json.loads(str(row.get("raw_record_payload", "{}")))
+                            ),
+                            str(row.get("failure_stage", "VALIDATION")),
+                            str(row.get("error_code", "ERR_UNKNOWN")),
+                            str(row.get("error_message", "No message")),
+                            str(row.get("failed_constraint", "none")),
+                            row.get("quarantined_at", datetime.now(timezone.utc)),
+                            str(row.get("_batch_id", "BATCH_UNKNOWN")),
+                        )
+                        for _, row in chunk_df.iterrows()
+                    ]
+                    execute_values(cur, query, records, page_size=10000)
 
-        logger.info("Successfully persisted %d records to Silver DLQ.", len(records))
-        return len(records)
+        logger.info("Successfully persisted %d records to Silver DLQ.", len(quarantine_df))
+        return len(quarantine_df)
 
     def upsert_dimension(self, table_name: str, df: pd.DataFrame, conflict_key: str = "") -> int:
         """
         Executes atomic upserts against Gold tier dimension tables.
 
         Args:
-            table_name: Target dimension table ('gold.dim_customer', 'gold.dim_product', 'gold.dim_date')
+            table_name: Target dimension table (e.g. 'gold.dim_customer', 'gold.dim_product')
             df: Transformed dimension DataFrame
             conflict_key: Natural or composite unique key for ON CONFLICT resolution
 
@@ -203,27 +257,28 @@ class PostgresDataLoader:
                         ) VALUES %s
                         ON CONFLICT (date_key) DO NOTHING
                     """
-                    records = [
-                        (
-                            int(row["date_key"]),
-                            row["full_date"],
-                            int(row["day_of_week"]),
-                            str(row["day_name"]),
-                            int(row["day_of_month"]),
-                            int(row["day_of_year"]),
-                            int(row["week_of_year"]),
-                            int(row["month_number"]),
-                            str(row["month_name"]),
-                            int(row["quarter"]),
-                            int(row["year"]),
-                            bool(row["is_weekend"]),
-                            bool(row["is_holiday"]),
-                            int(row["fiscal_year"]),
-                            int(row["fiscal_quarter"]),
-                        )
-                        for _, row in df.iterrows()
-                    ]
-                    execute_values(cur, query, records)
+                    for chunk_df in self._chunk_dataframe(df, chunk_size=10000):
+                        records = [
+                            (
+                                int(row["date_key"]),
+                                row["full_date"],
+                                int(row["day_of_week"]),
+                                str(row["day_name"]),
+                                int(row["day_of_month"]),
+                                int(row["day_of_year"]),
+                                int(row["week_of_year"]),
+                                int(row["month_number"]),
+                                str(row["month_name"]),
+                                int(row["quarter"]),
+                                int(row["year"]),
+                                bool(row["is_weekend"]),
+                                bool(row["is_holiday"]),
+                                int(row["fiscal_year"]),
+                                int(row["fiscal_quarter"]),
+                            )
+                            for _, row in chunk_df.iterrows()
+                        ]
+                        execute_values(cur, query, records, page_size=10000)
 
                 elif "dim_customer" in clean_table:
                     query = """
@@ -244,27 +299,28 @@ class PostgresDataLoader:
                             is_active = EXCLUDED.is_active,
                             _loaded_at = CURRENT_TIMESTAMP
                     """
-                    records = [
-                        (
-                            str(row["customer_id"]),
-                            str(row["first_name"]),
-                            str(row["last_name"]),
-                            str(row.get("email_masked", "")),
-                            str(row.get("phone_masked", "")),
-                            str(row.get("street_address", "")),
-                            str(row.get("city", "Cairo")),
-                            str(row.get("state", "Cairo")),
-                            str(row.get("country", "Egypt")),
-                            str(row.get("postal_code", "")),
-                            row.get("registration_date"),
-                            bool(row.get("is_active", True)),
-                            row.get("_valid_from", datetime.now(timezone.utc)),
-                            bool(row.get("_is_current", True)),
-                            row.get("_loaded_at", datetime.now(timezone.utc)),
-                        )
-                        for _, row in df.iterrows()
-                    ]
-                    execute_values(cur, query, records)
+                    for chunk_df in self._chunk_dataframe(df, chunk_size=10000):
+                        records = [
+                            (
+                                str(row["customer_id"]),
+                                str(row["first_name"]),
+                                str(row["last_name"]),
+                                str(row.get("email_masked", "")),
+                                str(row.get("phone_masked", "")),
+                                str(row.get("street_address", "")),
+                                str(row.get("city", "Cairo")),
+                                str(row.get("state", "Cairo")),
+                                str(row.get("country", "Egypt")),
+                                str(row.get("postal_code", "")),
+                                row.get("registration_date"),
+                                bool(row.get("is_active", True)),
+                                row.get("_valid_from", datetime.now(timezone.utc)),
+                                bool(row.get("_is_current", True)),
+                                row.get("_loaded_at", datetime.now(timezone.utc)),
+                            )
+                            for _, row in chunk_df.iterrows()
+                        ]
+                        execute_values(cur, query, records, page_size=10000)
 
                 elif "dim_product" in clean_table:
                     query = """
@@ -284,23 +340,24 @@ class PostgresDataLoader:
                             is_available = EXCLUDED.is_available,
                             _loaded_at = CURRENT_TIMESTAMP
                     """
-                    records = [
-                        (
-                            str(row["product_id"]),
-                            str(row["title"]),
-                            str(row["category"]),
-                            str(row.get("description", "")),
-                            str(row.get("source_system", "API")),
-                            float(row["base_price"]),
-                            float(row["current_retail_price"]),
-                            float(row.get("rating_rate", 0.0)),
-                            int(row.get("rating_count", 0)),
-                            bool(row.get("is_available", True)),
-                            row.get("_loaded_at", datetime.now(timezone.utc)),
-                        )
-                        for _, row in df.iterrows()
-                    ]
-                    execute_values(cur, query, records)
+                    for chunk_df in self._chunk_dataframe(df, chunk_size=10000):
+                        records = [
+                            (
+                                str(row["product_id"]),
+                                str(row["title"]),
+                                str(row["category"]),
+                                str(row.get("description", "")),
+                                str(row.get("source_system", "API")),
+                                float(row["base_price"]),
+                                float(row["current_retail_price"]),
+                                float(row.get("rating_rate", 0.0)),
+                                int(row.get("rating_count", 0)),
+                                bool(row.get("is_available", True)),
+                                row.get("_loaded_at", datetime.now(timezone.utc)),
+                            )
+                            for _, row in chunk_df.iterrows()
+                        ]
+                        execute_values(cur, query, records, page_size=10000)
 
         logger.info("Successfully loaded dimension rows into %s.", clean_table)
         return len(df)
@@ -308,6 +365,7 @@ class PostgresDataLoader:
     def upsert_fact(self, df: pd.DataFrame, conflict_keys: Optional[List[str]] = None) -> int:
         """
         Bulk loads fact sales transactions into gold.fact_sales with idempotent ON CONFLICT updates.
+        Employs chunked generator processing to keep process memory < 400 MB.
 
         Args:
             df: Fact Sales DataFrame
@@ -344,33 +402,33 @@ class PostgresDataLoader:
                 _loaded_at = CURRENT_TIMESTAMP
         """
 
-        records = [
-            (
-                str(row["order_id"]),
-                int(row["order_item_id"]),
-                int(row["customer_key"]),
-                int(row["product_key"]),
-                int(row["date_key"]),
-                int(row["quantity"]),
-                float(row["unit_price"]),
-                float(row["discount_amount"]),
-                float(row["tax_amount"]),
-                float(row["gross_revenue"]),
-                float(row["net_revenue"]),
-                str(row.get("order_status", "Completed")),
-                str(row.get("payment_method", "Credit Card")),
-                str(row.get("_batch_id", "BATCH_UNKNOWN")),
-                row.get("_loaded_at", datetime.now(timezone.utc)),
-            )
-            for _, row in df.iterrows()
-        ]
-
         with get_db_connection(self.db_connection_uri) as conn:
             with conn.cursor() as cur:
-                execute_values(cur, query, records)
+                for chunk_df in self._chunk_dataframe(df, chunk_size=10000):
+                    records = [
+                        (
+                            str(row["order_id"]),
+                            int(row["order_item_id"]),
+                            int(row["customer_key"]),
+                            int(row["product_key"]),
+                            int(row["date_key"]),
+                            int(row["quantity"]),
+                            float(row["unit_price"]),
+                            float(row["discount_amount"]),
+                            float(row["tax_amount"]),
+                            float(row["gross_revenue"]),
+                            float(row["net_revenue"]),
+                            str(row.get("order_status", "Completed")),
+                            str(row.get("payment_method", "Credit Card")),
+                            str(row.get("_batch_id", "BATCH_UNKNOWN")),
+                            row.get("_loaded_at", datetime.now(timezone.utc)),
+                        )
+                        for _, row in chunk_df.iterrows()
+                    ]
+                    execute_values(cur, query, records, page_size=10000)
 
-        logger.info("Successfully loaded %d records into gold.fact_sales.", len(records))
-        return len(records)
+        logger.info("Successfully loaded %d records into gold.fact_sales.", len(df))
+        return len(df)
 
     def get_dimension_lookup(self) -> Dict[str, Dict[str, int]]:
         """
@@ -399,7 +457,7 @@ class PostgresDataLoader:
 
     def log_audit_run(self, audit_payload: dict) -> None:
         """
-        Persists pipeline SLA metrics, row counts, and quality telemetry to gold.pipeline_execution_audit.
+        Persists pipeline SLA metrics and quality telemetry to gold.pipeline_execution_audit.
 
         Args:
             audit_payload: Dictionary containing run metrics
@@ -421,6 +479,11 @@ class PostgresDataLoader:
             with get_db_connection(self.db_connection_uri) as conn:
                 with conn.cursor() as cur:
                     cur.execute(query, audit_payload)
-            logger.info("Persisted pipeline audit record for DAG '%s' (Status: %s).", audit_payload.get("dag_id"), audit_payload.get("status"))
+            logger.info(
+                "Persisted pipeline audit record for DAG '%s' (Status: %s).",
+                audit_payload.get("dag_id"),
+                audit_payload.get("status"),
+            )
         except Exception as exc:
             logger.error("Failed to persist pipeline audit record: %s", exc)
+            raise

@@ -10,7 +10,7 @@ import json
 import os
 import random
 import time
-from typing import Any, Union
+from typing import Union
 import pandas as pd
 import requests
 from requests.exceptions import RequestException
@@ -47,7 +47,7 @@ class RestApiExtractor(BaseExtractor):
 
     def _execute_request_with_backoff(self, endpoint: str) -> Union[dict, list]:
         """
-        Executes HTTP GET request against the specified endpoint with exponential backoff and jitter.
+        Executes HTTP GET request with exponential backoff and jitter.
 
         Args:
             endpoint: API resource path (e.g. '/products')
@@ -66,7 +66,9 @@ class RestApiExtractor(BaseExtractor):
 
         for attempt in range(1, self.max_retries + 1):
             try:
-                self._logger.debug("Requesting URL %s (attempt %d/%d)", url, attempt, self.max_retries)
+                self._logger.debug(
+                    "Requesting URL %s (attempt %d/%d)", url, attempt, self.max_retries
+                )
                 response = requests.get(url, headers=headers, timeout=self.timeout_seconds)
 
                 # If rate limited (429) or server error (5xx), trigger backoff
@@ -100,6 +102,13 @@ class RestApiExtractor(BaseExtractor):
 
         # Fallback to local offline fixture if network is unavailable
         mock_fixture_path = os.path.join("tests", "fixtures", "mock_api_products.json")
+        if not os.path.exists(mock_fixture_path):
+            repo_root = os.path.dirname(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            )
+            mock_fixture_path = os.path.join(
+                repo_root, "tests", "fixtures", "mock_api_products.json"
+            )
         if os.path.exists(mock_fixture_path):
             self._logger.warning(
                 "Network retries exhausted for %s. Falling back to local offline mock fixture: %s",
@@ -135,8 +144,12 @@ class RestApiExtractor(BaseExtractor):
 
         # Unnest rating if present as dict
         if "rating" in df.columns and len(df) > 0 and isinstance(df["rating"].iloc[0], dict):
-            df["rating_rate"] = df["rating"].apply(lambda r: r.get("rate", 0.0) if isinstance(r, dict) else 0.0)
-            df["rating_count"] = df["rating"].apply(lambda r: r.get("count", 0) if isinstance(r, dict) else 0)
+            df["rating_rate"] = df["rating"].apply(
+                lambda r: r.get("rate", 0.0) if isinstance(r, dict) else 0.0
+            )
+            df["rating_count"] = df["rating"].apply(
+                lambda r: r.get("count", 0) if isinstance(r, dict) else 0
+            )
         elif "rating" in df.columns:
             df["rating_rate"] = 0.0
             df["rating_count"] = 0

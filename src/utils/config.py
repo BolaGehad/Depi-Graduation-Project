@@ -5,7 +5,6 @@ Central application configuration loaded from environment variables and .env fil
 Uses Pydantic BaseSettings for strict type validation.
 """
 
-import os
 from functools import lru_cache
 from typing import Optional
 from pydantic import Field
@@ -41,7 +40,7 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str = Field(default="airflow", description="Database password")
     POSTGRES_URI: Optional[str] = Field(default=None, description="Full connection URI")
     POSTGRES_LOCAL_URI: Optional[str] = Field(
-        default="postgresql+psycopg2://airflow:airflow@localhost:5432/ecommerce_dw",
+        default="postgresql+psycopg2://airflow:airflow@localhost:5433/ecommerce_dw",
         description="Local connection URI for offline testing outside docker",
     )
 
@@ -64,7 +63,9 @@ class Settings(BaseSettings):
     )
 
     CSV_CHUNK_SIZE: int = Field(default=10000, description="Chunk size for streaming CSV ingestion")
-    CSV_CUSTOMERS_PATH: str = Field(default="data/raw/customers.csv", description="Path to customers CSV")
+    CSV_CUSTOMERS_PATH: str = Field(
+        default="data/raw/customers.csv", description="Path to customers CSV"
+    )
     CSV_ORDERS_PATH: str = Field(default="data/raw/orders.csv", description="Path to orders CSV")
 
     # ------------------------------------------------------------------------

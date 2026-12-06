@@ -90,28 +90,30 @@ def test_star_transformer_fact_sales(sample_order_records):
 
 def test_star_transformer_dim_product():
     transformer = StarSchemaTransformer()
-    raw_products = pd.DataFrame([
-        {
-            "id": 1,
-            "title": "Mechanical Keyboard",
-            "category": "electronics",
-            "description": "RGB Backlit",
-            "price": 89.99,
-            "rating_rate": 4.8,
-            "rating_count": 150,
-            "source_system": "API",
-        },
-        {
-            "product_id": "PROD-002",
-            "title": "USB-C Cable",
-            "category": "accessories",
-            "description": "Fast charging",
-            "price": 14.50,
-            "rating_rate": 4.2,
-            "rating_count": 80,
-            "source_system": "API",
-        },
-    ])
+    raw_products = pd.DataFrame(
+        [
+            {
+                "id": 1,
+                "title": "Mechanical Keyboard",
+                "category": "electronics",
+                "description": "RGB Backlit",
+                "price": 89.99,
+                "rating_rate": 4.8,
+                "rating_count": 150,
+                "source_system": "API",
+            },
+            {
+                "product_id": "PROD-002",
+                "title": "USB-C Cable",
+                "category": "accessories",
+                "description": "Fast charging",
+                "price": 14.50,
+                "rating_rate": 4.2,
+                "rating_count": 80,
+                "source_system": "API",
+            },
+        ]
+    )
 
     dim_prod = transformer.build_dim_product(raw_products)
     assert len(dim_prod) == 2
@@ -125,3 +127,127 @@ def test_star_transformer_empty_frames():
     assert transformer.build_dim_customer(pd.DataFrame()).empty
     assert transformer.build_dim_product(pd.DataFrame()).empty
     assert transformer.build_fact_sales(pd.DataFrame()).empty
+
+
+def test_bilingual_and_eastern_numeral_sanitization():
+    cleaner = DataCleaner()
+
+    # Numeral normalization: Eastern Arabic -> standard ASCII
+    assert cleaner.normalize_numerals("٠١٢٣٤٥٦٧٨٩") == "0123456789"
+    assert cleaner.normalize_numerals("+20٠١٠١٢٣٤٥٦٧٨") == "+2001012345678"
+    assert cleaner.normalize_numerals("Cairo 123") == "Cairo 123"
+
+    # Bilingual Name & City sanitization: preserve Arabic and English
+    assert cleaner.sanitize_bilingual_text("محمد أحمد", is_name=True) == "محمد أحمد"
+    assert cleaner.sanitize_bilingual_text("القاهرة", is_name=False) == "القاهرة"
+    assert cleaner.sanitize_bilingual_text("John_Doe#99", is_name=True) == "John Doe"
+    assert cleaner.sanitize_bilingual_text("Sara@Home\x00", is_name=True) == "SaraHome"
+
+    # Phone masking with Eastern numerals
+    masked_eastern = cleaner.mask_pii("٠١٠١٢٣٤٥٦٧٨", "phone")
+    assert masked_eastern == "010******5678"
+
+    # Customer dataset cleaning with mixed Arabic and English records
+    df_raw = pd.DataFrame(
+        [
+            {
+                "customer_id": "CUST-AR-01",
+                "first_name": "محمد",
+                "last_name": "أحمد",
+                "email": "mohamed.ahmed@example.eg",
+                "phone": "٠١٠١٢٣٤٥٦٧٨",
+                "city": "القاهرة",
+                "postal_code": "١١٥١١",
+                "country": "Egypt",
+                "is_active": "true",
+            },
+            {
+                "customer_id": "CUST-CORRUPT-02",
+                "first_name": "John_Doe#99",
+                "last_name": "Smith_01",
+                "email": "john.smith@domain.com",
+                "phone": "+201198765432",
+                "city": "Giza_City#12",
+                "postal_code": "12511",
+                "country": "Egypt",
+                "is_active": "1",
+            },
+        ]
+    )
+    cleaned_df = cleaner.clean_customer_data(df_raw)
+    assert cleaned_df["first_name"].iloc[0] == "محمد"
+    assert cleaned_df["last_name"].iloc[0] == "أحمد"
+    assert cleaned_df["city"].iloc[0] == "القاهرة"
+    assert cleaned_df["first_name"].iloc[1] == "John Doe"
+    assert cleaned_df["phone_masked"].iloc[0] == "010******5678"
+
+
+def test_dim_date_leap_year_and_egyptian_fiscal_year():
+    transformer = StarSchemaTransformer()
+    df_2024 = transformer.build_dim_date(2024, 2024)
+    assert len(df_2024) == 366  # 2024 is a leap year
+
+    june_30 = df_2024[df_2024["date_key"] == 20240630].iloc[0]
+    july_01 = df_2024[df_2024["date_key"] == 20240701].iloc[0]
+    assert june_30["fiscal_year"] == 2024
+    assert june_30["fiscal_quarter"] == 4
+    assert july_01["fiscal_year"] == 2025
+    assert july_01["fiscal_quarter"] == 1
+
+
+def test_cleaner_deduplication_and_null_handling():
+    cleaner = DataCleaner()
+    df_cust = pd.DataFrame(
+        [
+            {"customer_id": "CUST-1", "first_name": "Old", "last_name": "Name", "city": "Cairo"},
+            {"customer_id": "CUST-1", "first_name": "New", "last_name": "Name", "city": "Giza"},
+        ]
+    )
+    cleaned_cust = cleaner.clean_customer_data(df_cust)
+    assert len(cleaned_cust) == 1
+    assert cleaned_cust["first_name"].iloc[0] == "New"
+
+    assert cleaner.normalize_numerals(None) == ""
+    assert cleaner.sanitize_bilingual_text(None) == ""
+    assert cleaner.mask_pii("", "email") == ""
+
+
+def test_build_fact_sales_rejects_orphan_foreign_keys(sample_order_records):
+    """Regression test for F-06: missing natural keys in dim_lookup must raise."""
+    import pytest
+
+    transformer = StarSchemaTransformer()
+    incomplete_lookup = {
+        "customer_keys": {"CUST-0001": 10},  # CUST-0002 missing
+        "product_keys": {"PROD-001": 101, "PROD-002": 102},
+    }
+    with pytest.raises(ValueError, match="Unresolved foreign key"):
+        transformer.build_fact_sales(sample_order_records, dim_lookup=incomplete_lookup)
+
+
+def test_build_fact_sales_non_negative_net_revenue():
+    """Regression test for F-05: net_revenue must never be negative."""
+    transformer = StarSchemaTransformer()
+    df_orders = pd.DataFrame(
+        [
+            {
+                "order_id": "ORD-EDGE-1",
+                "order_item_id": 1,
+                "customer_id": "CUST-0001",
+                "order_date": "2026-10-01 12:00:00",
+                "product_id": "PROD-001",
+                "quantity": 1,
+                "unit_price": 10.0,
+                "discount": 50.0,
+                "_batch_id": "BATCH_EDGE",
+            }
+        ]
+    )
+    dim_lookup = {
+        "customer_keys": {"CUST-0001": 10},
+        "product_keys": {"PROD-001": 101},
+    }
+    import pytest
+
+    with pytest.raises(ValueError, match="Discount cannot exceed gross revenue"):
+        transformer.build_fact_sales(df_orders, dim_lookup=dim_lookup)

@@ -26,6 +26,7 @@ airflow.db
 # Docker volumes & data
 data/postgres_data/
 docker_postgres_data/
+data/raw/*.csv
 
 # OS and Editor junk
 .DS_Store

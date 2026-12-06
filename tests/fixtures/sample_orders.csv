@@ -1,0 +1,10 @@
+order_id,order_item_id,customer_id,order_date,product_id,quantity,unit_price,discount,order_status,payment_method
+ORD-100001,1,CUST-000001,2026-10-01 10:00:00,PROD-001,2,100.00,10.00,Completed,Credit Card
+ORD-100001,2,CUST-000001,2026-10-01 10:00:00,PROD-002,1,50.00,0.00,Completed,Credit Card
+ORD-100002,1,CUST-000002,2026-10-02 14:30:00,PROD-003,3,200.00,20.00,Delivered,InstaPay
+ORD-100003,1,CUST-000003,2026-10-03 09:15:00,PROD-004,1,150.00,0.00,Processing,Cash on Delivery
+ORD-100004,1,CUST-000001,2026-10-04 16:45:00,PROD-001,1,100.00,5.00,Completed,Credit Card
+ORD-100005,1,CUST-000002,2026-10-05 11:00:00,PROD-002,1,-25.00,0.00,Completed,Credit Card
+ORD-100006,1,,2026-10-05 12:00:00,PROD-003,2,75.00,0.00,Completed,Credit Card
+ORD-100007,1,CUST-000003,INVALID_DATE,PROD-001,1,50.00,0.00,Completed,Credit Card
+ORD-100008,1,CUST-000001,2026-10-06 12:00:00,PROD-001,1,10.00,50.00,Completed,Credit Card

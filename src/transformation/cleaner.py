@@ -22,6 +22,59 @@ class DataCleaner:
     and normalizes data formats across all pipeline ingestion channels.
     """
 
+    EASTERN_ARABIC_NUMERALS = "٠١٢٣٤٥٦٧٨٩"
+    ASCII_NUMERALS = "0123456789"
+    NUMERAL_TRANSLATION_TABLE = str.maketrans(EASTERN_ARABIC_NUMERALS, ASCII_NUMERALS)
+
+    @classmethod
+    def normalize_numerals(cls, text: Optional[str]) -> str:
+        """
+        Converts Eastern Arabic numerals (٠١٢٣٤٥٦٧٨٩) to standard ASCII digits (0123456789).
+
+        Args:
+            text: Input string potentially containing Eastern Arabic numerals
+
+        Returns:
+            str: Normalized string with standard ASCII digits
+        """
+        if text is None or pd.isna(text):
+            return ""
+        return str(text).translate(cls.NUMERAL_TRANSLATION_TABLE)
+
+    @classmethod
+    def sanitize_bilingual_text(cls, text: Optional[str], is_name: bool = True) -> str:
+        """
+        Cleanses text preserving Arabic Unicode ranges (\u0600-\u06FF) alongside English (a-zA-Z).
+        Strips unprintable/control characters and corrupt symbols (e.g. #, _, digits if name).
+        Valid Arabic names (e.g. 'محمد أحمد', 'القاهرة') are preserved and not flagged as corrupt.
+
+        Args:
+            text: Input string
+            is_name: If True, strips numbers and non-name symbols
+
+        Returns:
+            str: Cleansed bilingual string
+        """
+        if text is None or pd.isna(text):
+            return ""
+        s = str(text).strip()
+        # Remove unprintable/control characters
+        s = "".join(ch for ch in s if ch.isprintable())
+
+        if is_name:
+            # Replace underscores with space and strip corrupt symbols/digits
+            s = s.replace("_", " ")
+            # Allowed: Arabic \u0600-\u06FF, English a-zA-Z, spaces, hyphens, apostrophes, dots
+            s = re.sub(r"[^\u0600-\u06FFA-Za-z\s\-\'\.]", "", s)
+        else:
+            # Geographical / city text: allow Arabic, English, spaces, hyphens, dots
+            s = s.replace("_", " ")
+            s = re.sub(r"[^\u0600-\u06FFA-Za-z0-9\s\-\'\.]", "", s)
+
+        # Collapse multiple spaces
+        s = re.sub(r"\s+", " ", s).strip()
+        return s
+
     def mask_pii(self, text: Optional[str], mask_type: str = "email") -> str:
         """
         Masks sensitive PII according to privacy regulations (GDPR / Egyptian Data Protection Law).
@@ -51,8 +104,10 @@ class DataCleaner:
             return "masked_email@domain.com"
 
         elif mask_type == "phone":
+            # Normalize Eastern numerals first before phone masking
+            normalized_text = self.normalize_numerals(text_str)
             # Mask format: +20******45
-            cleaned_digits = re.sub(r"[^\d+]", "", text_str)
+            cleaned_digits = re.sub(r"[^\d+]", "", normalized_text)
             if len(cleaned_digits) >= 8:
                 prefix = cleaned_digits[:3]
                 suffix = cleaned_digits[-4:]
@@ -79,6 +134,7 @@ class DataCleaner:
     def clean_customer_data(self, df: pd.DataFrame) -> pd.DataFrame:
         """
         Cleanses customer profiles, strips whitespace, masks PII, and eliminates duplicates.
+        Supports bilingual Arabic/English names and cities without corruption.
 
         Args:
             df: Raw customer DataFrame
@@ -96,6 +152,26 @@ class DataCleaner:
         for col in str_cols:
             cleaned[col] = cleaned[col].astype(str).str.strip()
 
+        # Normalize Eastern Arabic numerals in phone and postal_code
+        if "phone" in cleaned.columns:
+            cleaned["phone"] = cleaned["phone"].apply(self.normalize_numerals)
+        if "postal_code" in cleaned.columns:
+            cleaned["postal_code"] = cleaned["postal_code"].apply(self.normalize_numerals)
+
+        # Sanitize names and cities supporting bilingual Arabic/English
+        if "first_name" in cleaned.columns:
+            cleaned["first_name"] = cleaned["first_name"].apply(
+                lambda x: self.sanitize_bilingual_text(x, is_name=True)
+            )
+        if "last_name" in cleaned.columns:
+            cleaned["last_name"] = cleaned["last_name"].apply(
+                lambda x: self.sanitize_bilingual_text(x, is_name=True)
+            )
+        if "city" in cleaned.columns:
+            cleaned["city"] = cleaned["city"].apply(
+                lambda x: self.sanitize_bilingual_text(x, is_name=False)
+            )
+
         # Anonymize PII
         if "email" in cleaned.columns:
             cleaned["email_masked"] = cleaned["email"].apply(lambda x: self.mask_pii(x, "email"))
@@ -109,7 +185,9 @@ class DataCleaner:
 
         # Normalize active status
         if "is_active" in cleaned.columns:
-            cleaned["is_active"] = cleaned["is_active"].astype(str).str.lower().isin(["true", "1", "yes"])
+            cleaned["is_active"] = (
+                cleaned["is_active"].astype(str).str.lower().isin(["true", "1", "yes"])
+            )
         else:
             cleaned["is_active"] = True
 
@@ -139,10 +217,26 @@ class DataCleaner:
 
         cleaned = df.copy()
 
-        # Coerce types
-        cleaned["quantity"] = pd.to_numeric(cleaned.get("quantity", 1), errors="coerce").fillna(1).astype(int)
-        cleaned["unit_price"] = pd.to_numeric(cleaned.get("unit_price", 0.0), errors="coerce").fillna(0.0).round(2)
-        cleaned["discount"] = pd.to_numeric(cleaned.get("discount", 0.0), errors="coerce").fillna(0.0).round(2)
+        # Coerce types safely even when optional columns are omitted
+        qty_raw = (
+            cleaned["quantity"]
+            if "quantity" in cleaned.columns
+            else pd.Series(1, index=cleaned.index)
+        )
+        price_raw = (
+            cleaned["unit_price"]
+            if "unit_price" in cleaned.columns
+            else pd.Series(0.0, index=cleaned.index)
+        )
+        disc_raw = (
+            cleaned["discount"]
+            if "discount" in cleaned.columns
+            else pd.Series(0.0, index=cleaned.index)
+        )
+
+        cleaned["quantity"] = pd.to_numeric(qty_raw, errors="coerce").fillna(1).astype(int)
+        cleaned["unit_price"] = pd.to_numeric(price_raw, errors="coerce").fillna(0.0).round(2)
+        cleaned["discount"] = pd.to_numeric(disc_raw, errors="coerce").fillna(0.0).round(2)
 
         if "order_item_id" in cleaned.columns:
             cleaned["order_item_id"] = (

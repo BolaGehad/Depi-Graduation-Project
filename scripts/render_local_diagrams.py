@@ -19,6 +19,7 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 PLANTUML_PATTERN = re.compile(r"```plantuml\s*\n(.*?)\n```", re.DOTALL)
 MERMAID_PATTERN = re.compile(r"```mermaid\s*\n(.*?)\n```", re.DOTALL)
 
+
 # Deterministic naming heuristics based on diagram content keywords
 def identify_plantuml_name(code: str) -> str:
     if "Peter Chen" in code or "CUSTOMER" in code and "CONTAINS" in code and "PLACES" in code:
@@ -35,6 +36,7 @@ def identify_plantuml_name(code: str) -> str:
         return "deployment_diagram.png"
     return None
 
+
 def identify_mermaid_name(code: str, file_stem: str, index: int) -> str:
     # Check specific signatures
     if "gantt" in code:
@@ -45,7 +47,12 @@ def identify_mermaid_name(code: str, file_stem: str, index: int) -> str:
         return "stakeholder_grid.png"
     if "0.0" in code and "Central E-Commerce" in code:
         return "dfd_level_0.png"
-    if "1.0" in code and "Subsystem Process Decomposition" in code or "1.0" in code and "D1: Bronze" in code:
+    if (
+        "1.0" in code
+        and "Subsystem Process Decomposition" in code
+        or "1.0" in code
+        and "D1: Bronze" in code
+    ):
         return "dfd_level_1.png"
     if "2.1" in code and "Schema & Type Coercion" in code or "2.Q" in code:
         return "dfd_level_2.png"
@@ -99,19 +106,20 @@ def identify_mermaid_name(code: str, file_stem: str, index: int) -> str:
         return "indexing_strategy.png"
     if "Design System Tokens" in code and "Typography Hierarchy" in code:
         return "ui_design_tokens.png"
-    
+
     return f"{file_stem}_mermaid_{index}.png"
+
 
 def render_plantuml(puml_code: str, target_name: str) -> bool:
     temp_puml = OUTPUT_DIR / "temp.puml"
     temp_puml.write_text(puml_code, encoding="utf-8")
-    
+
     cmd = ["plantuml", "-tpng", str(temp_puml), "-o", str(OUTPUT_DIR)]
     result = subprocess.run(cmd, capture_output=True, text=True)
-    
+
     gen_file = OUTPUT_DIR / "temp.png"
     dest_file = OUTPUT_DIR / target_name
-    
+
     if gen_file.exists():
         if dest_file.exists():
             dest_file.unlink()
@@ -121,27 +129,24 @@ def render_plantuml(puml_code: str, target_name: str) -> bool:
         return True
     else:
         temp_puml.unlink(missing_ok=True)
-        print(f" [FAIL] PlantUML failed for {target_name}: {result.stderr.strip()}", file=sys.stderr)
+        print(
+            f" [FAIL] PlantUML failed for {target_name}: {result.stderr.strip()}", file=sys.stderr
+        )
         return False
+
 
 def render_mermaid(mmd_code: str, target_name: str) -> bool:
     temp_mmd = OUTPUT_DIR / "temp.mmd"
     temp_mmd.write_text(mmd_code, encoding="utf-8")
     dest_file = OUTPUT_DIR / target_name
-    
-    cmd = [
-        "mmdc",
-        "-i", str(temp_mmd),
-        "-o", str(dest_file),
-        "-b", "white",
-        "-s", "2"
-    ]
+
+    cmd = ["mmdc", "-i", str(temp_mmd), "-o", str(dest_file), "-b", "white", "-s", "2"]
     env = os.environ.copy()
     env["PUPPETEER_EXECUTABLE_PATH"] = "/usr/bin/google-chrome-stable"
-    
+
     result = subprocess.run(cmd, capture_output=True, text=True, env=env)
     temp_mmd.unlink(missing_ok=True)
-    
+
     if dest_file.exists() and dest_file.stat().st_size > 0:
         print(f" [OK] Rendered (Mermaid) : {target_name} ({dest_file.stat().st_size} bytes)")
         return True
@@ -149,21 +154,22 @@ def render_mermaid(mmd_code: str, target_name: str) -> bool:
         print(f" [FAIL] Mermaid failed for {target_name}: {result.stderr.strip()}", file=sys.stderr)
         return False
 
+
 def main():
-    print(f"=== STARTING DIAGRAM EXTRACTION & RENDERING ===")
+    print("=== STARTING DIAGRAM EXTRACTION & RENDERING ===")
     print(f"Scanning markdown files in {DOCS_DIR} ...\n")
-    
+
     md_files = sorted(list(DOCS_DIR.rglob("*.md")))
     puml_success = 0
     mmd_success = 0
     total_diagrams = 0
-    
+
     for md_file in md_files:
         if "assets" in str(md_file):
             continue
         content = md_file.read_text(encoding="utf-8")
         file_stem = md_file.stem
-        
+
         # 1. Process PlantUML
         puml_matches = list(PLANTUML_PATTERN.finditer(content))
         for idx, match in enumerate(puml_matches, 1):
@@ -172,7 +178,7 @@ def main():
             total_diagrams += 1
             if render_plantuml(code, name):
                 puml_success += 1
-                
+
         # 2. Process Mermaid
         mmd_matches = list(MERMAID_PATTERN.finditer(content))
         for idx, match in enumerate(mmd_matches, 1):
@@ -182,11 +188,12 @@ def main():
             if render_mermaid(code, name):
                 mmd_success += 1
 
-    print(f"\n=== SUMMARY ===")
+    print("\n=== SUMMARY ===")
     print(f"Total Diagrams Found : {total_diagrams}")
     print(f"PlantUML Rendered    : {puml_success}")
     print(f"Mermaid Rendered     : {mmd_success}")
     print(f"Output Directory     : {OUTPUT_DIR}")
+
 
 if __name__ == "__main__":
     main()

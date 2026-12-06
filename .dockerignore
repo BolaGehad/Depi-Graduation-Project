@@ -1,0 +1,12 @@
+.git
+.pytest_cache
+__pycache__
+*.py[cod]
+.coverage
+htmlcov
+logs
+.env
+.venv
+venv
+data/raw
+docs

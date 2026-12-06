@@ -4,7 +4,6 @@ tests/test_extraction.py
 Unit tests verifying BaseExtractor, RestApiExtractor, CsvExtractor, and WebScraperExtractor.
 """
 
-import os
 from unittest.mock import MagicMock, patch
 import pandas as pd
 import pytest
@@ -118,3 +117,42 @@ def test_scraper_extractor_offline_fallback():
         assert not df.empty
         assert "raw_title" in df.columns
         assert df["_batch_id"].iloc[0] == "BATCH_SCRAPE_OFFLINE"
+
+
+def test_api_extractor_http_429_and_dict_payload():
+    ext = RestApiExtractor(
+        base_url="https://fakestoreapi.com",
+        batch_id="BATCH_429",
+        timeout_seconds=1,
+        max_retries=2,
+    )
+    resp_429 = MagicMock()
+    resp_429.status_code = 429
+
+    resp_200 = MagicMock()
+    resp_200.status_code = 200
+    resp_200.json.return_value = {
+        "products": [
+            {
+                "id": 1,
+                "title": "Widget",
+                "price": 12.5,
+                "category": "electronics",
+                "rating": {"rate": 4.5, "count": 10},
+            }
+        ]
+    }
+    with patch("requests.get", side_effect=[resp_429, resp_200]), patch("time.sleep"):
+        df = ext.extract()
+        assert len(df) == 1
+        assert df["rating_rate"].iloc[0] == 4.5
+        assert df["rating_count"].iloc[0] == 10
+
+
+def test_scraper_extractor_empty_html():
+    ext = WebScraperExtractor(
+        target_url="https://books.toscrape.com",
+        batch_id="BATCH_EMPTY",
+        rate_limit_delay=0.0,
+    )
+    assert ext._parse_html_catalog("<html><body><p>No products</p></body></html>") == []

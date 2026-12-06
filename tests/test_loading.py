@@ -35,7 +35,33 @@ def test_postgres_loader_stage_raw_data(mock_get_conn, mock_exec_val):
 
     count = loader.stage_raw_data("bronze.stg_api_products_raw", df)
     assert count == 1
+    assert mock_cur.execute.call_args.args[0].startswith("DELETE FROM bronze.stg_api_products_raw")
     mock_exec_val.assert_called_once()
+
+
+@patch("src.loading.postgres_loader.execute_values")
+@patch("src.loading.postgres_loader.get_db_connection")
+def test_api_stage_json_serializes_pandas_timestamps(mock_get_conn, mock_exec_val):
+    mock_conn = MagicMock()
+    mock_cur = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+    mock_get_conn.return_value = mock_conn
+
+    def serialize_adapters(_cur, _query, records, **_kwargs):
+        for record in records:
+            record[1].getquoted()
+
+    mock_exec_val.side_effect = serialize_adapters
+    loader = PostgresDataLoader("postgresql://user:pass@localhost:5432/test_dw")
+    df = pd.DataFrame([{
+        "id": 1,
+        "title": "Test Product",
+        "updated_at": pd.Timestamp("2026-12-04T12:30:00Z"),
+        "_batch_id": "BATCH_TS",
+    }])
+
+    assert loader.stage_raw_data("bronze.stg_api_products_raw", df) == 1
 
 
 @patch("src.loading.postgres_loader.execute_values")
@@ -62,6 +88,9 @@ def test_postgres_loader_route_quarantine(mock_get_conn, mock_exec_val):
 
     count = loader.route_to_quarantine(df_quarantine)
     assert count == 1
+    assert mock_cur.execute.call_args.args[0].startswith(
+        "DELETE FROM silver.stg_quarantine_records"
+    )
     mock_exec_val.assert_called_once()
 
 
@@ -241,3 +270,32 @@ def test_postgres_loader_log_audit(mock_get_conn):
 
     loader.log_audit_run(payload)
     mock_cur.execute.assert_called_once()
+
+
+@patch("src.loading.postgres_loader.execute_values")
+@patch("src.loading.postgres_loader.get_db_connection")
+def test_postgres_loader_replace_batch_false_preserves_chunks(mock_get_conn, mock_exec_val):
+    mock_conn = MagicMock()
+    mock_cur = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+    mock_get_conn.return_value = mock_conn
+
+    loader = PostgresDataLoader("postgresql://user:pass@localhost:5432/test_dw")
+    df_chunk = pd.DataFrame([{
+        "source_table": "RawOrderContract",
+        "source_record_identifier": "ORD-2",
+        "raw_record_payload": '{"order_id": "ORD-2"}',
+        "failure_stage": "VALIDATION",
+        "error_code": "ERR_NULL_PK",
+        "error_message": "Null PK",
+        "failed_constraint": "check_required_keys",
+        "quarantined_at": "2026-12-06 12:00:00",
+        "_batch_id": "BATCH_MULTI",
+    }])
+
+    loader.route_to_quarantine(df_chunk, replace_batch=True)
+    assert mock_cur.execute.call_count == 1
+    loader.route_to_quarantine(df_chunk, replace_batch=False)
+    assert mock_cur.execute.call_count == 1
+    assert mock_exec_val.call_count == 2

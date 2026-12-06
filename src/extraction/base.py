@@ -53,7 +53,7 @@ class BaseExtractor(ABC):
         if self._start_time is not None:
             duration = round(time.time() - self._start_time, 2)
         self._logger.info(
-            "Extraction completed for source '%s' (Batch: %s): %d records extracted in %.2f seconds.",
+            "Extraction completed for '%s' (Batch: %s): %d records extracted in %.2f seconds.",
             self.source_name,
             self.batch_id,
             row_count,

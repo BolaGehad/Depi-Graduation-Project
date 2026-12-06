@@ -39,11 +39,24 @@ def get_logger(name: str = "ecommerce_etl", log_level: Optional[str] = None) -> 
     resolved_level = getattr(logging, resolved_level_name, logging.INFO)
     logger.setLevel(resolved_level)
 
-    # Avoid duplicate handlers if logger was already initialized
     if logger.handlers:
         return logger
 
-    handler = logging.StreamHandler(sys.stdout)
+    class _DynamicStdoutHandler(logging.StreamHandler):
+        """StreamHandler that always emits to the current sys.stdout (e.g. Airflow/pytest)."""
+
+        def __init__(self) -> None:
+            super().__init__(sys.stdout)
+
+        @property
+        def stream(self):
+            return sys.stdout
+
+        @stream.setter
+        def stream(self, _value):
+            pass
+
+    handler = _DynamicStdoutHandler()
     handler.setLevel(resolved_level)
 
     date_format = "%Y-%m-%d %H:%M:%S"

@@ -55,7 +55,7 @@ class DataQualityGate:
 
             try:
                 # Validate against Pydantic schema
-                validated_obj = schema_model(**row_dict)
+                schema_model(**row_dict)
                 # Keep original or validated dictionary
                 valid_list.append(row_dict)
             except (ValidationError, ValueError, TypeError) as exc:
@@ -73,7 +73,11 @@ class DataQualityGate:
                 elif "discount" in err_msg:
                     err_code = "ERR_DISCOUNT_OUT_OF_BOUNDS"
                     failed_constraint = "check_discount_bounds"
-                elif "order_date" in err_msg or "date" in err_msg.lower() or "unparseable" in err_msg.lower():
+                elif (
+                    "order_date" in err_msg
+                    or "date" in err_msg.lower()
+                    or "unparseable" in err_msg.lower()
+                ):
                     err_code = "ERR_INVALID_DATE"
                     failed_constraint = "check_order_date_iso"
                 elif (
@@ -146,20 +150,33 @@ class DataQualityGate:
         Returns:
             bool: True if 100% of foreign keys exist in dimension, False otherwise
         """
-        if fact_df.empty or not dim_keys:
+        if fact_df.empty:
             return True
+        if not dim_keys:
+            return False
 
-        # Determine target column to validate based on dim_keys pattern
-        sample_key = str(next(iter(dim_keys)))
-        if "PROD" in sample_key and "product_id" in fact_df.columns:
-            target_col = "product_id"
-        elif "customer_id" in fact_df.columns:
-            target_col = "customer_id"
-        else:
+        # Infer the natural-key column from observed overlap, not an ID prefix convention.
+        candidate_columns = [
+            column for column in ("customer_id", "product_id") if column in fact_df.columns
+        ]
+        normalized_keys = {str(key) for key in dim_keys}
+        overlap_counts = {
+            column: len(set(fact_df[column].dropna().astype(str)) & normalized_keys)
+            for column in candidate_columns
+        }
+        if not overlap_counts:
             return True
+        best_overlap = max(overlap_counts.values())
+        best_columns = [column for column, count in overlap_counts.items() if count == best_overlap]
+        if best_overlap == 0 or len(best_columns) != 1:
+            logger.warning(
+                "Unable to determine a unique fact key column for referential integrity."
+            )
+            return False
+        target_col = best_columns[0]
 
-        fk_series = set(fact_df[target_col].dropna().unique())
-        missing_keys = fk_series - dim_keys
+        fk_series = set(fact_df[target_col].dropna().astype(str).unique())
+        missing_keys = fk_series - normalized_keys
         if missing_keys:
             logger.warning(
                 "Referential integrity breach: %d %s keys missing from dimension (e.g. %s)",

@@ -3,7 +3,7 @@
 # Project: E-Commerce Data Integration & Analytics Pipeline (DEPI Capstone)
 # ============================================================================
 
-.PHONY: help build up down restart logs ps test lint seed-data psql clean ddl-init dashboard
+.PHONY: help build up down restart logs ps test lint seed-data psql clean trigger-dag dashboard
 
 help:
 	@echo "======================================================================"
@@ -33,7 +33,7 @@ up:
 	docker compose up -d
 	@echo "==> Airflow Web UI: http://localhost:8080 (admin / admin)"
 	@echo "==> pgAdmin Console: http://localhost:5050 (admin@ecommerce.local / admin)"
-	@echo "==> PostgreSQL DW:  localhost:5432 (ecommerce_dw / airflow)"
+	@echo "==> PostgreSQL DW:  localhost:5433 (ecommerce_dw / airflow)"
 
 down:
 	@echo "==> Shutting down container topology..."

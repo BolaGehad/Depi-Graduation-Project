@@ -7,7 +7,7 @@ with ethical rate-limiting delays and offline fallback resilience.
 """
 
 import time
-from typing import Any, List
+from typing import List
 import pandas as pd
 import requests
 from bs4 import BeautifulSoup
@@ -66,7 +66,10 @@ class WebScraperExtractor(BaseExtractor):
             title = "Unknown Product"
             if title_tag:
                 link = title_tag.find("a") if title_tag.name != "a" else title_tag
-                title = link.get("title") or link.get_text(strip=True) if link else title_tag.get_text(strip=True)
+                if link:
+                    title = link.get("title") or link.get_text(strip=True)
+                else:
+                    title = title_tag.get_text(strip=True)
 
             # Extract price
             price_tag = art.find(class_=["price_color", "price", "amount"])
@@ -93,11 +96,17 @@ class WebScraperExtractor(BaseExtractor):
             pd.DataFrame: Table of scraped pricing records
         """
         self._start_time = time.time()
-        self._logger.info("Executing ethical scrape of %s (delay: %.1fs)...", self.target_url, self.rate_limit_delay)
+        self._logger.info(
+            "Executing ethical scrape of %s (delay: %.1fs)...",
+            self.target_url,
+            self.rate_limit_delay,
+        )
         time.sleep(self.rate_limit_delay)
 
         headers = {
-            "User-Agent": "DEPI-MarketAnalytics-Crawler/1.0 (+http://depi.gov.eg/ethics; research bot)",
+            "User-Agent": (
+                "DEPI-MarketAnalytics-Crawler/1.0 (+http://depi.gov.eg/ethics; research bot)"
+            ),
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         }
 
@@ -108,7 +117,7 @@ class WebScraperExtractor(BaseExtractor):
             records = self._parse_html_catalog(response.text)
         except (RequestException, Exception) as exc:
             self._logger.warning(
-                "Network fetch failed for scraper at %s: %s. Generating local synthetic market records.",
+                "Network fetch failed for %s: %s. Generating synthetic market records.",
                 self.target_url,
                 exc,
             )

@@ -109,6 +109,11 @@ class StarSchemaTransformer:
 
         cleaned = self.cleaner.clean_customer_data(raw_customers)
 
+        reg_dates = (
+            pd.to_datetime(cleaned["registration_date"], errors="coerce").dt.date
+            if "registration_date" in cleaned.columns
+            else None
+        )
         now_utc = datetime.now(timezone.utc)
         dim_cust = pd.DataFrame({
             "customer_id": cleaned["customer_id"],
@@ -121,7 +126,7 @@ class StarSchemaTransformer:
             "state": cleaned.get("state", "Cairo"),
             "country": cleaned.get("country", "Egypt"),
             "postal_code": cleaned.get("postal_code", ""),
-            "registration_date": pd.to_datetime(cleaned.get("registration_date"), errors="coerce").dt.date,
+            "registration_date": reg_dates,
             "is_active": cleaned.get("is_active", True),
             "_valid_from": now_utc,
             "_valid_to": None,
@@ -165,18 +170,28 @@ class StarSchemaTransformer:
         desc_series = raw_products.get("description", "")
         source_system = raw_products.get("source_system", "API")
 
-        base_price_series = pd.to_numeric(raw_products.get("price", 0.0), errors="coerce").fillna(0.0).round(2)
+        price_raw = (
+            raw_products["price"]
+            if "price" in raw_products.columns
+            else pd.Series(0.0, index=raw_products.index)
+        )
+        base_price_series = pd.to_numeric(price_raw, errors="coerce").fillna(0.0).round(2)
         retail_price_series = base_price_series
 
+        rate_raw = (
+            raw_products["rating_rate"]
+            if "rating_rate" in raw_products.columns
+            else pd.Series(0.0, index=raw_products.index)
+        )
         rating_rate_series = (
-            pd.to_numeric(raw_products.get("rating_rate", 0.0), errors="coerce")
-            .fillna(0.0)
-            .clip(0.0, 5.0)
-            .round(2)
+            pd.to_numeric(rate_raw, errors="coerce").fillna(0.0).clip(0.0, 5.0).round(2)
         )
-        rating_count_series = (
-            pd.to_numeric(raw_products.get("rating_count", 0), errors="coerce").fillna(0).astype(int)
+        count_raw = (
+            raw_products["rating_count"]
+            if "rating_count" in raw_products.columns
+            else pd.Series(0, index=raw_products.index)
         )
+        rating_count_series = pd.to_numeric(count_raw, errors="coerce").fillna(0).astype(int)
 
         dim_prod = pd.DataFrame({
             "product_id": product_id_series,
@@ -196,7 +211,9 @@ class StarSchemaTransformer:
         dim_prod = dim_prod.drop_duplicates(subset=["product_id", "source_system"], keep="last")
         return dim_prod
 
-    def build_fact_sales(self, orders: pd.DataFrame, dim_lookup: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
+    def build_fact_sales(
+        self, orders: pd.DataFrame, dim_lookup: Optional[Dict[str, Any]] = None
+    ) -> pd.DataFrame:
         """
         Structures sales orders into central gold.fact_sales records, resolving dimensional
         foreign keys and computing gross/net financial revenue.
@@ -222,18 +239,22 @@ class StarSchemaTransformer:
 
         # Resolve date_key (YYYYMMDD) from order_date_utc
         date_keys = cleaned["order_date_utc"].apply(
-            lambda dt: int(dt.strftime("%Y%m%d")) if pd.notnull(dt) else int(datetime.utcnow().strftime("%Y%m%d"))
+            lambda dt: int(dt.strftime("%Y%m%d"))
+            if pd.notnull(dt)
+            else int(datetime.utcnow().strftime("%Y%m%d"))
         )
 
         # Resolve customer surrogate key
-        customer_keys = cleaned["customer_id"].apply(
-            lambda cid: cust_lookup.get(str(cid), 1)
-        )
+        missing_customers = set(cleaned["customer_id"].astype(str)) - set(cust_lookup)
+        if missing_customers:
+            raise ValueError(f"Unresolved foreign key customer_id: {sorted(missing_customers)[:5]}")
+        customer_keys = cleaned["customer_id"].astype(str).map(cust_lookup)
 
         # Resolve product surrogate key
-        product_keys = cleaned["product_id"].apply(
-            lambda pid: prod_lookup.get(str(pid), 1)
-        )
+        missing_products = set(cleaned["product_id"].astype(str)) - set(prod_lookup)
+        if missing_products:
+            raise ValueError(f"Unresolved foreign key product_id: {sorted(missing_products)[:5]}")
+        product_keys = cleaned["product_id"].astype(str).map(prod_lookup)
 
         # Compute Financial KPIs
         qty = cleaned["quantity"].astype(int)
@@ -241,6 +262,8 @@ class StarSchemaTransformer:
         discount = cleaned["discount"].astype(float)
 
         gross_rev = (qty * unit_price).round(2)
+        if (discount > gross_rev).any():
+            raise ValueError("Discount cannot exceed gross revenue (quantity * unit_price).")
         # Apply 14% Egyptian VAT on taxable amount (Gross - Discount)
         taxable_amt = (gross_rev - discount).clip(lower=0.0)
         tax_amt = (taxable_amt * 0.14).round(2)

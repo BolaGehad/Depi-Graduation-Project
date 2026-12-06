@@ -1,0 +1,6 @@
+customer_id,first_name,last_name,email,phone,street_address,city,state,country,postal_code,registration_date,is_active,age
+CUST-000001,Ahmed,Ibrahim,ahmed.ibrahim@gmail.com,+201012345678,12 Tahrir St,Cairo,Cairo,Egypt,11511,2025-01-15,true,32
+CUST-000002,محمد,أحمد,mohamed.ahmed@company.eg,+20٠١١٩٨٧٦٥٤٣٢,45 Nile St,القاهرة,Cairo,Egypt,١١٥١١,2025-02-20,true,29
+CUST-000003,Fatma,Ali,fatma.ali@outlook.com,+201234567890,8 Corniche Rd,Alexandria,Alexandria,Egypt,21500,2025-03-10,true,41
+CUST-000004,Sara,Hassan,sara.hassan@yahoo.com,+201511223344,22 Haram St,Giza,Giza,Egypt,12511,2025-04-05,false,25
+CUST-000005,Bad_User#99,Defect,bad_email_no_at,+1-800-FAKE,Unknown,Cairo,Cairo,Egypt,11511,2025-05-01,true,999

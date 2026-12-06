@@ -4,8 +4,6 @@
 # Services: PostgreSQL 16 Data Warehouse, Airflow Webserver, Scheduler, pgAdmin
 # ============================================================================
 
-version: "3.8"
-
 networks:
   ecommerce_network:
     name: ecommerce_network
@@ -41,6 +39,7 @@ x-airflow-common: &airflow-common
     - ./dags:/opt/airflow/dags
     - ./src:/opt/airflow/src
     - ./data:/opt/airflow/data
+    - ./tests/fixtures:/opt/airflow/tests/fixtures:ro
     - ./sql:/opt/airflow/sql
     - ./logs:/opt/airflow/logs
   networks:
@@ -59,7 +58,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-airflow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airflow}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./sql/ddl:/docker-entrypoint-initdb.d:ro
@@ -119,9 +118,10 @@ services:
         condition: service_completed_successfully
     ports:
       - "8080:8080"
-    command: airflow webserver
+    entrypoint: /bin/bash
+    command: ["-c", "rm -f /opt/airflow/airflow-webserver.pid && exec /entrypoint airflow webserver"]
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail http://localhost:8080/health || exit 1"]
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/health')\""]
       interval: 15s
       timeout: 10s
       retries: 5

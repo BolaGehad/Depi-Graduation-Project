@@ -41,6 +41,10 @@ class DatabasePoolManager:
         if cls._instance is None:
             cls._instance = super(DatabasePoolManager, cls).__new__(cls)
             cls._instance._init_pool(uri)
+        elif uri and uri != cls._instance._uri:
+            cls.reset()
+            cls._instance = super(DatabasePoolManager, cls).__new__(cls)
+            cls._instance._init_pool(uri)
         return cls._instance
 
     def _init_pool(self, uri: Optional[str] = None) -> None:
@@ -68,7 +72,7 @@ class DatabasePoolManager:
             logger.info("Initialized PostgreSQL ThreadedConnectionPool (min=2, max=20).")
         except Exception as e:
             logger.warning(
-                "Could not initialize live connection pool (host may be unreachable during offline build): %s",
+                "Could not initialize live connection pool (host may be unreachable): %s",
                 e,
             )
             self._pool = None
@@ -80,6 +84,11 @@ class DatabasePoolManager:
         if cls._instance and cls._instance._pool:
             try:
                 cls._instance._pool.closeall()
+            except Exception:
+                pass
+        if cls._instance and cls._instance._engine:
+            try:
+                cls._instance._engine.dispose()
             except Exception:
                 pass
         cls._instance = None
@@ -107,7 +116,9 @@ class DatabasePoolManager:
 
 
 @contextmanager
-def get_db_connection(uri: Optional[str] = None) -> Generator[psycopg2.extensions.connection, None, None]:
+def get_db_connection(
+    uri: Optional[str] = None,
+) -> Generator[psycopg2.extensions.connection, None, None]:
     """
     Context manager that yields a psycopg2 database connection.
     Automatically commits on normal completion or rolls back on exception,

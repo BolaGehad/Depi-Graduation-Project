@@ -49,6 +49,22 @@ jobs:
         run: |
           python -m compileall -q src dags tests scripts
 
+      - name: Initialize PostgreSQL warehouse schemas and views
+        run: |
+          python - << 'EOF'
+          import os, psycopg2
+          conn = psycopg2.connect("postgresql://airflow:airflow@localhost:5433/ecommerce_dw")
+          conn.autocommit = True
+          with conn.cursor() as cur:
+              for fname in sorted(os.listdir("sql/ddl")):
+                  if fname.endswith(".sql"):
+                      with open(os.path.join("sql/ddl", fname), encoding="utf-8") as f:
+                          cur.execute(f.read())
+              with open("sql/views/01_analytical_views.sql", encoding="utf-8") as f:
+                  cur.execute(f.read())
+          conn.close()
+          EOF
+
       - name: Run unit test suite with coverage
         run: |
           PYTHONPATH=. pytest -v --cov=src --cov-report=term-missing tests/

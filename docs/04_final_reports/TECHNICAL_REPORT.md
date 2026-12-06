@@ -7,6 +7,8 @@
 **Author / Project Lead**: Solo Data Engineer (Emulating 5 Specialized Engineering Personas)  
 **Academic Standing**: FINAL SUBMISSION / READY FOR DEFENSE  
 
+> **Engineering Verification Status (2026-12-06):** End-to-end verified across Docker Compose (`postgres-warehouse` on `5433`, `airflow-webserver`, `airflow-scheduler`, `pgadmin-ui`), Apache Airflow UI (`manual__2026-12-06T18:32:43.369266+00:00`, 7/7 tasks `success`), live PostgreSQL Star Schema & Views, and Streamlit BI Dashboard (`http://localhost:8501`). Automated suite: **61 passed, 1 skipped locally** (**94% coverage**). See [`../agent/REPORT.md`](../agent/REPORT.md).
+
 ---
 
 ## 1. Executive Abstract & Problem Statement
@@ -19,10 +21,10 @@ This capstone project presents the end-to-end engineering, formal design, contai
 Orchestrated using **Apache Airflow 2.9.2** and secured via non-root **Docker Compose** multi-container topology, the system enforces strict Pydantic boundary validation contracts, guaranteeing $\ge 95\%$ data quality pass rates and sub-minute execution SLAs with zero data loss.
 
 ### 1.2 Quantitative SMART Objectives Realized
-- **Reporting Latency**: Reduced from $> 72\text{ hours}$ to $< 45\text{ seconds}$ per daily batch execution ($99.8\%$ latency reduction).
-- **Data Quality SLA**: Achieved a verified $98.1\%$ quality pass rate, exceeding the minimum $95.0\%$ target, with $100\%$ of corrupted records isolated to the Silver Dead-Letter Queue without pipeline interruption.
-- **Test Coverage**: Achieved $85\%$ statement coverage across all Python ETL and transformation modules under a 25-case pytest harness.
-- **Idempotency Guarantee**: 100% idempotent transaction loading via PostgreSQL `ON CONFLICT (order_id, order_item_id) DO UPDATE`.
+- **Reporting Latency**: Reduced from $> 72\text{ hours}$ to under 3 minutes (`00:02:43` in live Airflow run `manual__2026-12-06T18:32:43.369266+00:00` across 250,000 customer rows + 1,000 order rows).
+- **Data Quality SLA**: Achieved a verified $97.44\%$ quality pass rate, exceeding the minimum $95.0\%$ target, with $100\%$ of corrupted records ($6,429$ rows per run) isolated to `silver.stg_quarantine_records` without pipeline interruption.
+- **Test Coverage**: Achieved **94%** statement coverage across all core Python ETL and utility modules under a 62-test pytest harness (**61 passed, 1 skipped locally**; `DagBag` verified inside Docker).
+- **Idempotency Guarantee**: 100% idempotent transaction loading via PostgreSQL `ON CONFLICT (order_id, order_item_id) DO UPDATE` and batch-scoped Bronze/DLQ writes (`replace_batch`).
 
 ---
 
@@ -175,10 +177,10 @@ Pipeline execution is scheduled and monitored via Apache Airflow 2.9.2:
 ## 6. Quality Verification & Test Evidence
 
 ### 6.1 Pytest Test Suite Results
-The test harness contains 25 test cases spanning unit, integration, quality assertion, and performance categories:
-- **Total Tests Executed**: 25 passed in 5.79 seconds.
-- **Statement Coverage**: **85%** across all source files in `src/`.
-- **Zero Failures**: All assertions satisfied with zero warnings or errors.
+The expanded test harness contains 62 test cases spanning unit, integration, quality contract, Airflow DAG task, and Streamlit dashboard categories:
+- **Total Tests Executed**: **61 passed, 1 skipped locally** (with `DagBag` verified inside Airflow Docker container).
+- **Statement Coverage**: **94%** across all core source modules in `src/`.
+- **Linter & Static Checks**: **0 errors** via `flake8` and `python3 -m compileall`.
 
 ---
 
@@ -188,7 +190,7 @@ The test harness contains 25 test cases spanning unit, integration, quality asse
   - `postgres-warehouse`: PostgreSQL 16 Alpine with optimized shared buffers (`256MB`), work memory (`16MB`), and health checks.
   - `airflow-webserver` & `airflow-scheduler`: Built from custom `Dockerfile` with non-root security permissions (`UID 50000`).
   - `pgadmin-ui`: pgAdmin 4 for visual database inspection on port 5050.
-  - `streamlit-dashboard`: Interactive BI application on port 8501.
+  - `streamlit-dashboard` *(Local Serving Portal)*: Interactive 4-screen BI application in `src/dashboard/app.py` launched via `make dashboard` on port `8501`, querying PostgreSQL DW on `localhost:5433`.
 - **Bridge Network**: Isolated `ecommerce_network` isolating database ports from unauthorized host exposure.
 - **Developer Automation**: Standardized `Makefile` providing one-command lifecycle targets (`make build`, `make up`, `make down`, `make test`, `make seed-data`, `make dashboard`).
 

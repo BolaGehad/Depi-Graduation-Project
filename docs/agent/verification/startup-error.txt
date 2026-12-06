@@ -1,0 +1,16 @@
+End-to-end startup attempt (2026-12-04)
+
+Command: docker compose up -d
+
+Result: FAILED before PostgreSQL started.
+
+Exact Docker error:
+Error response from daemon: ports are not available: exposing port TCP 0.0.0.0:5432 -> 127.0.0.1:0: listen tcp 0.0.0.0:5432: bind: address already in use
+
+Compose had created the project network and the named docker_postgres_data volume. No database container reached running state and no volume was reset or removed. The process already using host port 5432 was not inspected or changed.
+
+The Airflow image build completed, with pip reporting these dependency conflicts:
+- apache-airflow-providers-google 10.19.0 requires pandas < 2.2, but the built image installed pandas 2.2.2.
+- apache-airflow-providers-docker 3.12.0 requires requests < 2.32.0, but the built image installed requests 2.32.3.
+
+Runtime dependency pins were adjusted afterward to the versions present in the base Airflow image (pandas 2.1.4 and requests 2.31.0). That adjusted image was not rebuilt because the deployment attempt stopped at the occupied port condition.

@@ -247,8 +247,8 @@ erDiagram
         numeric net_revenue
         varchar order_status
         varchar payment_method
-        varchar batch_id
-        timestamptz loaded_at
+        varchar _batch_id
+        timestamptz _loaded_at
     }
 
     DIM_CUSTOMER {
@@ -258,14 +258,17 @@ erDiagram
         varchar last_name
         varchar email_masked
         varchar phone_masked
+        varchar street_address
         varchar city
+        varchar state
         varchar country
+        varchar postal_code
         date registration_date
         boolean is_active
         timestamptz _valid_from
         timestamptz _valid_to
         boolean _is_current
-        timestamptz loaded_at
+        timestamptz _loaded_at
     }
 
     DIM_PRODUCT {
@@ -273,12 +276,14 @@ erDiagram
         varchar product_id
         varchar title
         varchar category
+        text description
+        varchar source_system
         numeric base_price
         numeric current_retail_price
         numeric rating_rate
         int rating_count
         boolean is_available
-        timestamptz loaded_at
+        timestamptz _loaded_at
     }
 
     DIM_DATE {
@@ -295,6 +300,8 @@ erDiagram
         int year
         boolean is_weekend
         boolean is_holiday
+        int fiscal_year
+        int fiscal_quarter
     }
 ```
 
@@ -345,11 +352,12 @@ erDiagram
 
 - $\text{STG\_CUSTOMER\_ORDERS\_RAW} ($  
   $\underline{\text{staging\_id}}, \text{raw\_order\_id}, \text{raw\_customer\_id}, \text{raw\_order\_date}, \text{raw\_product\_id},$  
-  $\text{raw\_quantity}, \text{raw\_unit\_price}, \text{raw\_payment\_method}, \text{file\_source}, \text{extracted\_at}, \text{\_batch\_id} )$
+  $\text{raw\_quantity}, \text{raw\_unit\_price}, \text{raw\_discount}, \text{raw\_order\_status}, \text{raw\_payment\_method},$  
+  $\text{source\_filename}, \text{extracted\_at}, \text{\_batch\_id} )$
 
 - $\text{STG\_SCRAPED\_PRICES\_RAW} ($  
   $\underline{\text{staging\_id}}, \text{scraped\_url}, \text{raw\_title}, \text{raw\_price\_text}, \text{raw\_availability},$  
-  $\text{extracted\_at}, \text{\_batch\_id} )$
+  $\text{scraped\_at}, \text{\_batch\_id} )$
 
 ---
 

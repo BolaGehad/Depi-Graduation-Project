@@ -47,7 +47,7 @@ graph TB
 
     subgraph SERVING ["Serving & Analytics Layer"]
         V1["Analytical SQL Views<br>(Revenue, AOV, Cohorts)"]
-        BI["Business Intelligence<br>(Metabase / Power BI)"]
+        BI["Interactive BI Portal<br>(Streamlit + Plotly :8501)"]
         G_STAR --> V1 --> BI
     end
 
@@ -120,6 +120,7 @@ package "Storage Subsystem (PostgreSQL 16)" {
     database "Bronze Schema\n(Raw Staging)" as BronzeDB {
         [stg_api_products_raw]
         [stg_customer_orders_raw]
+        [stg_scraped_prices_raw]
     }
     database "Silver Schema\n(Quarantine DLQ)" as SilverDB {
         [stg_quarantine_records] as DLQ
@@ -137,7 +138,7 @@ package "Storage Subsystem (PostgreSQL 16)" {
 
 package "Analytics & BI Subsystem" {
     [Analytical SQL Views] as SqlViews
-    [Metabase / BI Dashboard] as BiApp
+    [Streamlit BI Dashboard] as BiApp
 }
 
 ' Orchestration Control
@@ -170,11 +171,11 @@ BiApp ..> SqlViews : <<serves metrics>>
 | Subsystem | Core Module Files | Primary Responsibility | Interface / Protocol |
 | :--- | :--- | :--- | :--- |
 | **Ingestion** | `src/extraction/api_extractor.py`<br>`src/extraction/csv_extractor.py`<br>`src/extraction/scraper_extractor.py` | Connects to external APIs with exponential backoff; parses CSVs; extracts web data respecting robots.txt. | Implements `BaseExtractor.extract()` $\to$ `pd.DataFrame` / JSON. |
-| **Validation & QA** | `src/quality/quality_gate.py`<br>`src/quality/assertions.py` | Evaluates Pydantic schema contracts, null bounds, and positive price checks; routes corrupt records to DLQ. | Implements `DataQualityGate.evaluate()` $\to$ `Tuple[ValidDF, QuarantineDF]`. |
-| **Transformation** | `src/transformation/cleaner.py`<br>`src/transformation/star_transformer.py` | Trims strings, masks PII, normalizes datetimes to UTC, resolves surrogate foreign keys, computes revenue. | Implements `StarSchemaTransformer.transform()`. |
-| **Database Loading**| `src/loading/postgres_loader.py` | Performs atomic transactional bulk inserts using `psycopg2.extras.execute_values` and `ON CONFLICT` UPSERT. | Implements `PostgresDataLoader.load_star_schema()`. |
-| **Orchestration** | `dags/ecommerce_etl_dag.py` | Manages Directed Acyclic Graph execution, retries, task dependencies, execution date partitioning, and alerts. | Airflow TaskFlow API / PythonOperators. |
-| **Analytics Serving**| `sql/views/analytical_views.sql` | Exposes pre-computed SQL views calculating daily sales velocity, AOV, customer retention cohorts, and margins. | PostgreSQL standard relational view interface. |
+| **Validation & QA** | `src/quality/quality_gate.py`<br>`src/quality/contracts.py` | Evaluates Pydantic schema contracts, null bounds, and positive price checks; routes corrupt records to DLQ. | Implements `DataQualityGate.evaluate()` $\to$ `Tuple[ValidDF, QuarantineDF]`. |
+| **Transformation** | `src/transformation/cleaner.py`<br>`src/transformation/star_transformer.py` | Trims strings, masks PII, normalizes datetimes to UTC, resolves surrogate foreign keys, computes revenue. | Implements `StarSchemaTransformer.build_fact_sales()`. |
+| **Database Loading**| `src/loading/postgres_loader.py` | Performs atomic transactional bulk inserts using `psycopg2.extras.execute_values` and `ON CONFLICT` UPSERT. | Implements `PostgresDataLoader.upsert_fact()`. |
+| **Orchestration** | `dags/ecommerce_etl_dag.py` | Manages Directed Acyclic Graph execution, retries, task dependencies, execution date partitioning, and alerts. | Airflow PythonOperators (`LocalExecutor`). |
+| **Analytics Serving**| `sql/views/01_analytical_views.sql`<br>`src/dashboard/app.py` | Exposes pre-computed SQL views and 4-screen interactive Streamlit BI portal. | PostgreSQL relational views & Streamlit. |
 
 ---
 
@@ -234,8 +235,11 @@ node "Host Workstation / Cloud VM (Ubuntu 22.04 LTS)" {
     }
 
     interface "Host Port 8080\n(Airflow Web)" as P_WEB
-    interface "Host Port 5432\n(PostgreSQL DW)" as P_DB
+    interface "Host Port 5433\n(PostgreSQL DW)" as P_DB
     interface "Host Port 5050\n(pgAdmin 4)" as P_PGA
+    interface "Host Port 8501\n(Streamlit BI)" as P_BI
+
+    node "Host Process: Streamlit BI\n(src/dashboard/app.py)" as H_BI
 }
 
 ' Volume Mounts
@@ -254,8 +258,10 @@ C_PGA -down- D_NET : "connects to postgres:5432"
 
 ' Port Forwards
 C_WEB ..> P_WEB : 8080:8080
-C_DB ..> P_DB : 5432:5432
+C_DB ..> P_DB : 5433:5432
 C_PGA ..> P_PGA : 5050:80
+H_BI ..> P_DB : localhost:5433
+H_BI ..> P_BI : 8501:8501
 
 @enduml
 ```
@@ -264,7 +270,7 @@ C_PGA ..> P_PGA : 5050:80
 
 | Container Name | Base Image | Memory Limit | Exposed Ports | Mounted Volumes | Role & Responsibility |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `postgres-warehouse` | `postgres:16-alpine` | `2.0 GB` | `5432:5432` | `pg_data:/var/lib/postgresql/data`<br>`./sql/ddl:/docker-entrypoint-initdb.d` | Stores Bronze staging, Silver DLQ, Gold Star Schema, and Airflow metadata. |
+| `postgres-warehouse` | `postgres:16-alpine` | `2.0 GB` | `5433:5432` | `pg_data:/var/lib/postgresql/data`<br>`./sql/ddl:/docker-entrypoint-initdb.d` | Stores Bronze staging, Silver DLQ, Gold Star Schema, analytical views, and Airflow metadata. |
 | `airflow-webserver` | Custom `Dockerfile` (`apache/airflow:2.9.2-python3.11`) | `1.5 GB` | `8080:8080` | `./dags:/opt/airflow/dags`<br>`./src:/opt/airflow/src`<br>`./logs:/opt/airflow/logs` | Serves web UI for pipeline monitoring, DAG triggering, and execution history. |
 | `airflow-scheduler` | Custom `Dockerfile` (`apache/airflow:2.9.2-python3.11`) | `2.5 GB` | None (Internal) | `./dags:/opt/airflow/dags`<br>`./src:/opt/airflow/src`<br>`./data:/opt/airflow/data`<br>`./logs:/opt/airflow/logs` | Monitors DAG schedules, executes task instances, manages worker processes, logs runs. |
 | `pgadmin` *(Optional)* | `dpage/pgadmin4:latest` | `512 MB` | `5050:80` | `pgadmin_data:/var/lib/pgadmin` | Web-based database management interface for running ad-hoc verification queries. |

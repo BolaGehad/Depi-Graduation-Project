@@ -100,10 +100,10 @@ graph TD
 
 | Milestone | Phase Focus | Target Deadline | Primary Owner | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **M1** | Project Planning, Management & Requirements Gathering | **16 Oct 2026** | `@architect` & `@data-engineer` | **In Progress** |
-| **M2** | System Analysis, Conceptual Architecture & ERD Design | **06 Nov 2026** | `@architect` & `@data-engineer` | Pending |
-| **M3** | ETL Implementation, Source Connectors & Airflow DAG | **30 Nov 2026** | `@data-engineer` & `@devops` | Pending |
-| **M4** | Analytics Views, Data QA Testing & Final Presentation | **04 Dec 2026** | `@analytics-engineer` & `@data-qa` | Pending |
+| **M1** | Project Planning, Management & Requirements Gathering | **16 Oct 2026** | `@architect` & `@data-engineer` | **Completed** |
+| **M2** | System Analysis, Conceptual Architecture & ERD Design | **06 Nov 2026** | `@architect` & `@data-engineer` | **Completed** |
+| **M3** | ETL Implementation, Source Connectors & Airflow DAG | **30 Nov 2026** | `@data-engineer` & `@devops` | **Completed** |
+| **M4** | Analytics Views, Data QA Testing & Final Presentation | **04 Dec 2026** | `@analytics-engineer` & `@data-qa` | **Completed & Verified** |
 
 ---
 
@@ -120,6 +120,8 @@ Depi Project/
 ├── .github/
 │   └── workflows/
 │       └── ci-cd.yml                        # GitHub Actions automated lint & test pipeline
+├── .streamlit/
+│   └── config.toml                          # Streamlit dark-mode theme configuration
 ├── docs/
 │   ├── 01_planning/                         # Phase 1 Deliverables
 │   │   ├── PROJECT_PROPOSAL.md
@@ -128,18 +130,22 @@ Depi Project/
 │   │   ├── KPIS.md
 │   │   ├── LITERATURE_REVIEW.md
 │   │   └── REQUIREMENTS.md
-│   ├── 02_analysis_and_design/              # Phase 2 Deliverables (Target: 06 Nov 2026)
-│   ├── 03_implementation/                   # Phase 3 Deliverables (Target: 30 Nov 2026)
-│   └── 04_testing_and_reports/              # Phase 4 Deliverables (Target: 04 Dec 2026)
+│   ├── 02_analysis_and_design/              # Phase 2 Deliverables
+│   ├── 03_testing_qa/                       # Phase 4 QA Plans & Defect Reports
+│   ├── 04_final_reports/                    # Phase 4 Thesis, User Manual, Slides & Demo
+│   └── assets/
+│       ├── diagrams/                        # Rendered UML, DFD, ERD & Architecture PNGs
+│       └── screenshots/                     # Verified Live Airflow & Streamlit Screenshots
 ├── src/
 │   ├── extraction/                          # API, Web Scraper, and CSV extractors
 │   ├── transformation/                      # Cleansing, Standardization, Pandas/SQL logic
-│   ├── loading/                             # Database loader, UPSERT and COPY utilities
-│   ├── quality/                             # Data quality test assertions & Great Expectations
+│   ├── loading/                             # Database loader, UPSERT and DLQ utilities
+│   ├── quality/                             # Data quality test assertions & Pydantic contracts
+│   ├── dashboard/                           # Interactive Streamlit & Plotly BI Portal
 │   └── utils/                               # Logging, database connections, helpers
 ├── dags/                                    # Apache Airflow DAG definitions
 ├── sql/
-│   ├── ddl/                                 # Schema definitions (Bronze, Silver, Gold tables)
+│   ├── ddl/                                 # Schema definitions (Bronze, Silver, Gold tables + Views)
 │   ├── views/                               # Analytical reporting SQL views
 │   └── queries/                             # Ad-hoc & verification SQL queries
 └── tests/                                   # Pytest automated test suites

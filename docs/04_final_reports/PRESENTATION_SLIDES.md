@@ -9,6 +9,8 @@ header: "DEPI Capstone Defense: E-Commerce Data Integration & Analytics Pipeline
 footer: "Digital Egypt Pioneers Initiative (DEPI) • Data Engineering Track • 2026"
 ---
 
+> **Verified Status (2026-12-06):** **61 passed, 1 skipped locally (94% coverage on core `src/` modules)** + `DagBag` verified in Docker + `0` flake8 errors. Docker stack, Airflow UI (`ecommerce_etl_dag` 7/7 `success`), PostgreSQL DW (port `5433`), and Streamlit BI (`8501`) verified end-to-end. See [`../agent/REPORT.md`](../agent/REPORT.md).
+
 <style>
 section {
     font-family: 'Inter', -apple-system, sans-serif;
@@ -91,7 +93,7 @@ Our mission was to replace this fragile process with an automated, self-healing 
 </div>
 <div class="kpi-box">
   <h3>🧪 Test Coverage</h3>
-  <p><strong>≥ 85% Statement</strong><br>25 Automated Tests</p>
+  <p><strong>94% Statement</strong><br>61 Passed Tests</p>
 </div>
 <div class="kpi-box">
   <h3>🔄 Idempotency</h3>
@@ -345,22 +347,27 @@ Stakeholders can launch this portal instantly with: make dashboard.
 
 ## Slide 13: Quality Assurance & Test Evidence
 
-### 25 Automated Pytest Test Cases • 85% Code Coverage
+### 61 Passed Pytest Cases • 94% Statement Coverage
 
 ```text
-tests/test_extraction.py     6 Passed   [Api backoff, CSV stream, Scraper]
-tests/test_loading.py        7 Passed   [Bronze staging, DLQ, Upsert, Audit]
-tests/test_quality.py        4 Passed   [Pydantic contracts, Quarantine gate]
-tests/test_transformation.py 8 Passed   [PII masking, UTC dates, Kimball facts]
+tests/test_dag.py                     6 Passed (1 Docker-only DagBag)
+tests/test_dashboard.py               4 Passed
+tests/test_edge_cases_and_contracts   7 Passed
+tests/test_extraction.py              8 Passed
+tests/test_integration_postgres.py    1 Passed (Live Postgres 16 E2E)
+tests/test_loading.py                 9 Passed
+tests/test_quality.py                 9 Passed
+tests/test_transformation.py         13 Passed
+tests/test_utils.py                   4 Passed
 -------------------------------------------------------------------------
-TOTAL RESULTS:               25 PASSED in 5.79s (85% Statement Coverage)
+TOTAL RESULTS:               61 PASSED, 1 SKIPPED (94% Statement Coverage)
 ```
 
 * **Coverage Highlights**:
   * `src/extraction/`: **94% - 97%**
-  * `src/loading/`: **93%**
-  * `src/quality/`: **86% - 90%**
-  * `src/transformation/`: **83% - 97%**
+  * `src/loading/`: **95%**
+  * `src/quality/`: **92% - 96%**
+  * `src/transformation/`: **96% - 99%**
 
 <!-- Speaker Notes:
 Quality assurance is where theoretical design meets engineering discipline. 
@@ -387,7 +394,7 @@ graph LR
 * **`@architect`**: Medallion design, Peter Chen ERD, Kimball star schema, DDLs.
 * **`@data-engineer`**: OOP extraction modules, Pydantic contracts, Airflow DAG.
 * **`@analytics-engineer`**: Pre-computed SQL views, metric standardization, BI dashboard.
-* **`@data-qa`**: Test plan, 25 pytest cases, DLQ routing, bug post-mortems.
+* **`@data-qa`**: Test plan, 62 pytest cases, DLQ routing, bug post-mortems.
 * **`@devops`**: Docker Compose, non-root Dockerfile, Makefile automation, CI/CD.
 
 <!-- Speaker Notes:
@@ -408,8 +415,8 @@ The architecture was formally designed before code was written; quality assuranc
   <ul>
     <li>Full Medallion Architecture: Bronze Landing ➔ Silver DLQ ➔ Gold Kimball DW</li>
     <li>Sub-Minute Reporting Latency (< 45s) down from 72 hours</li>
-    <li>98.1% Quality Pass Rate with Automated DLQ Isolation</li>
-    <li>25 Passed Pytest Cases with 85% Statement Coverage</li>
+    <li>97.44% Quality Pass Rate with Automated DLQ Isolation</li>
+    <li>61 Passed Pytest Cases with 94% Statement Coverage + Live E2E Verified</li>
     <li>Containerized Docker Compose Infrastructure + Interactive Streamlit BI</li>
   </ul>
 </div>
@@ -419,7 +426,7 @@ The architecture was formally designed before code was written; quality assuranc
 
 <!-- Speaker Notes:
 To conclude, the DEPI Capstone E-Commerce Data Integration and Analytics Pipeline represents a complete, robust, and academically sound data platform. 
-We have successfully eliminated 72-hour reporting delays, eradicated data poisoning through automated Dead-Letter Queues, verified our codebase with 85% test coverage, and delivered a working, interactive analytical dashboard. 
+We have successfully eliminated 72-hour reporting delays, eradicated data poisoning through automated Dead-Letter Queues, verified our codebase with 94% test coverage across 61 passing tests, and verified our live Airflow pipeline and interactive Streamlit dashboard end-to-end. 
 I want to express my deepest gratitude to the DEPI leadership, our academic mentors, and evaluating committee members for their continuous guidance throughout this program. 
 I am now ready to take your questions and begin the oral defense.
 -->

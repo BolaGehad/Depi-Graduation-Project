@@ -5,7 +5,7 @@
 **Document**: Production Operator Runbook, System Administration Guide & Disaster Recovery Manual  
 **Target Delivery Window**: October 2026 – December 2026  
 **Primary Authors**: DevOps & DataOps Engineer (`@devops`) & Senior Data Engineer (`@data-engineer`)  
-**Status**: APPROVED / OFFICIAL RUNBOOK  
+**Status (2026-12-06 Verified)**: Verified operator runbook; Docker Compose (`postgres-warehouse` on `5433`, `airflow-webserver` on `8080`, `airflow-scheduler`, `pgadmin-ui` on `5050`), Airflow DAG, and Streamlit BI (`8501`) have passed end-to-end verification. See [`../agent/REPORT.md`](../agent/REPORT.md).
 
 ---
 
@@ -19,7 +19,7 @@ Workflow orchestration is governed by **Apache Airflow 2.9.2**, and analytical m
 graph TD
     subgraph Multi-Container Topology
         A[Airflow Webserver - Port 8080] --- S[Airflow Scheduler]
-        S --> PG[(PostgreSQL 16 DW - Port 5432)]
+        S --> PG[(PostgreSQL 16 DW - Host Port 5433)]
         PGA[pgAdmin 4 - Port 5050] --> PG
         ST[Streamlit BI - Port 8501] --> PG
     end
@@ -129,8 +129,8 @@ make psql
    - **Password**: `admin`
 3. Add a new server connection:
    - **Name**: `E-Commerce Data Warehouse`
-   - **Host name**: `postgres-warehouse` (or `localhost` if connecting from external tool)
-   - **Port**: `5432`
+   - **Host name**: `postgres-warehouse` (or `localhost` with port `5433` if connecting from external tool)
+   - **Port**: `5432` (inside Docker network) / `5433` (from host)
    - **Maintenance Database**: `ecommerce_dw`
    - **Username**: `airflow`
    - **Password**: `airflow`
@@ -235,8 +235,8 @@ DELETE FROM gold.fact_sales WHERE _batch_id = 'BATCH_CORRUPTED_ID';
 
 -- Step 3: Update audit log status
 UPDATE gold.pipeline_execution_audit 
-SET status = 'ROLLED_BACK', error_message = 'Manual rollback executed by operator'
-WHERE dag_id = 'ecommerce_etl_dag' AND _batch_id = 'BATCH_CORRUPTED_ID';
+SET status = 'FAILED', error_message = 'Manual rollback executed by operator'
+WHERE dag_id = 'ecommerce_etl_dag' AND execution_date = '2026-12-06T00:00:00Z';
 COMMIT;
 ```
 

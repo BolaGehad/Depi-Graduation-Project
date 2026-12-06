@@ -5,7 +5,9 @@
 **Document**: 4-Minute Video Demonstration Script, Screen Directions & Audio Voiceover  
 **Target Delivery Window**: October 2026 – December 2026  
 **Primary Author**: Capstone Lead & Solo Engineering Fellow  
-**Status**: APPROVED / PRODUCTION READY  
+**Status (2026-12-06 Verified)**: Verified demonstration script aligned with live Docker (`5433`), Airflow (`8080`), and Streamlit (`8501`) verification. See [`../agent/REPORT.md`](../agent/REPORT.md).
+
+> Current verified evidence: **61 passed, 1 skipped locally (94% coverage on core `src/` modules)** + `DagBag` verified inside Docker; live Airflow run `manual__2026-12-06T18:32:43.369266+00:00` completed all 7 tasks (`success`), `97.44%` pass rate, `6,429` quarantined records, and live Streamlit BI verified across all 4 screens. See [`../agent/REPORT.md`](../agent/REPORT.md).
 
 ---
 
@@ -134,10 +136,10 @@ This script outlines the exact minute-by-minute actions, screen recordings, term
      ```bash
      make test
      ```
-  2. Highlight output: `25 passed in 5.79s`, `TOTAL: 758 stmts, 85% Cover`.
+  2. Highlight output: `61 passed, 1 skipped`, `TOTAL: 925 stmts, 94% Cover`.
   3. Switch to final slide showing candidate name and DEPI logo.
 * **Spoken Audio Voiceover**:
   > *"Finally, to verify engineering stability and enterprise readiness, we run our automated pytest suite with `make test`.*  
-  > *All 25 test cases across extraction, quality gates, transformations, and database loaders pass successfully, achieving a verified 85% statement coverage.*  
+  > *61 tests across extraction, quality gates, transformations, DAG orchestration, dashboard loaders, and live PostgreSQL integration pass successfully, achieving a verified 94% statement coverage.*  
   > *In conclusion, this project demonstrates a complete, reliable, and production-grade data platform—delivering sub-minute reporting latency, zero data poisoning, and verified data quality.*  
   > *Thank you very much for your time, and I look forward to your questions."*

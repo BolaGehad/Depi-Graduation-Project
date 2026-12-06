@@ -274,24 +274,20 @@ Bronze --> Ext: Insert Confirmation
 Ext --> Sched: Task Complete (Extracted OK)
 deactivate Ext
 
-Sched -> DQ: Trigger validate_task(batch_id)
+Sched -> DQ: Trigger validate_quality_gate(batch_id)
 activate DQ
-DQ -> Bronze: SELECT * FROM stg_* WHERE batch_id = ?
-Bronze --> DQ: Return Raw DataFrames
-DQ -> DQ: Evaluate Pydantic Contracts & Assertions
+DQ -> DQ: Stream CSV Chunks & Evaluate Pydantic Contracts
 
 alt Records Fail Quality Check
-    DQ -> DLQ: INSERT INTO stg_quarantine_records
+    DQ -> DLQ: INSERT INTO stg_quarantine_records (replace_batch)
     DLQ --> DQ: Quarantined OK
 end
 
-DQ --> Sched: Task Complete (Pass Rate >= 99.5%)
+DQ --> Sched: Task Complete (Pass Rate >= 95%, Warn 90-95%, Abort < 90%)
 deactivate DQ
 
-Sched -> Trf: Trigger transform_task(batch_id)
+Sched -> Trf: Trigger transform_and_load_gold(batch_id)
 activate Trf
-Trf -> Bronze: SELECT * FROM stg_* WHERE batch_id = ? AND is_valid = TRUE
-Bronze --> Trf: Return Validated Staging DataFrames
 Trf -> Trf: Sanitize Strings, Mask PII, Normalize UTC
 Trf -> Trf: Calculate Net Revenue & Map Surrogate Keys
 Trf --> Sched: Transformation Complete (Tuples Ready)
@@ -379,11 +375,11 @@ endif
 stateDiagram-v2
     [*] --> PENDING: Airflow Cron Triggered
     PENDING --> EXTRACTING: Worker Assigned
-    EXTRACTING --> VALIDATING: Raw Data Loaded to Bronze
-    EXTRACTING --> FAILED: API Timeout / Network Exhausted
-    
-    VALIDATING --> TRANSFORMING: Quality Gate Passed (>= 99.5%)
-    VALIDATING --> FAILED: Quarantine SLA Breached (> 5.0%)
+    EXTRACTING --> VALIDATING: Raw Data Loaded to Bronze (with API/Scraper Fallback)
+    EXTRACTING --> FAILED: Fatal File/DB Error
+
+    VALIDATING --> TRANSFORMING: Quality Gate Passed (>= 90.0%, Warn < 95.0%)
+    VALIDATING --> FAILED: Catastrophic Quality Breach (< 90.0%)
     
     TRANSFORMING --> LOADING: Fact/Dim Tuples Generated
     TRANSFORMING --> FAILED: Unexpected Transform Error
@@ -495,10 +491,11 @@ class PostgresDataLoader {
     - db_connection_uri: str
     - connection_pool: Any
     + __init__(db_connection_uri: str)
-    + stage_raw_data(table_name: str, df: pd.DataFrame) : int
+    + stage_raw_data(table_name: str, df: pd.DataFrame, replace_batch: bool) : int
     + upsert_dimension(table_name: str, df: pd.DataFrame, conflict_key: str) : int
     + upsert_fact(df: pd.DataFrame, conflict_keys: list) : int
-    + route_to_quarantine(quarantine_df: pd.DataFrame) : int
+    + route_to_quarantine(quarantine_df: pd.DataFrame, replace_batch: bool) : int
+    + get_dimension_lookup() : dict
     + log_audit_run(audit_payload: dict) : void
 }
 

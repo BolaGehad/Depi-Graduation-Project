@@ -3,7 +3,7 @@
 > **Digital Egypt Pioneers Initiative (DEPI) — Data Engineering Capstone Project**  
 > **Author & Lead**: Solo Data Engineer (Emulating a 5-Role Virtual Cross-Functional Team)  
 > **Target Delivery**: October 2026 – December 2026  
-> **Status**: **100% COMPLETE & FULLY VERIFIED (PHASES 1, 2, 3 & 4 SIGNED OFF)**
+> **Status (2026-12-06 Verified)**: **End-to-end verified in Docker, Apache Airflow 2.9.2, PostgreSQL 16 (port 5433), and Streamlit BI Dashboard (port 8501); 61/61 local tests pass (94% coverage on core `src/` modules) + DagBag verified inside Airflow container + 0 flake8 errors.**
 
 ---
 
@@ -64,9 +64,9 @@ flowchart LR
 | **Phase 1** | **M1** | Project Planning & Requirements Gathering | **100% CLOSED** | [`docs/01_planning/`](docs/01_planning/) |
 | **Phase 2** | **M2** | System Analysis & Architecture Design | **100% CLOSED** | [`docs/02_analysis_and_design/`](docs/02_analysis_and_design/) |
 | **Phase 2** | **SRS** | Master Academic System Design Specification | **100% PUBLISHED** | [`docs/DEPI_Capstone_System_Design_Specification.pdf`](docs/DEPI_Capstone_System_Design_Specification.pdf) |
-| **Phase 3** | **M3** | ETL Implementation & Airflow Orchestration | **100% CLOSED** | [`src/`](src/), [`dags/`](dags/), [`sql/`](sql/) |
-| **Phase 4** | **M4** | Testing, Quality Assurance & Bug Reports | **100% CLOSED** | [`docs/03_testing_qa/`](docs/03_testing_qa/) |
-| **Phase 4** | **M4** | User Manual, Technical Thesis & Defense | **100% CLOSED** | [`docs/04_final_reports/`](docs/04_final_reports/) |
+| **Phase 3** | **M3** | ETL Implementation & Airflow Orchestration | **100% VERIFIED** | [`src/`](src/), [`dags/`](dags/), [`sql/`](sql/) |
+| **Phase 4** | **M4** | Testing, Quality Assurance & Bug Reports | **61 Passed (94% Cover)** | [`docs/03_testing_qa/`](docs/03_testing_qa/) |
+| **Phase 4** | **M4** | User Manual, Technical Thesis & Defense | **100% READY** | [`docs/04_final_reports/`](docs/04_final_reports/) |
 
 ---
 
@@ -74,12 +74,12 @@ flowchart LR
 
 - **Runtime & Languages**: Python 3.11+, PostgreSQL 16 (Alpine), Bash
 - **Orchestration**: Apache Airflow 2.9.2 (`LocalExecutor`)
-- **Data Manipulation & Contracts**: Pandas 2.2.2, Pydantic 2.7.4, Pydantic-Settings 2.2.1
-- **Database Connectivity**: psycopg2-binary 2.9.9 (`ThreadedConnectionPool`), SQLAlchemy 2.0.30
-- **Web Extraction**: Requests 2.32.3 (Exponential Backoff with Jitter), BeautifulSoup4 4.12.3
-- **Container Infrastructure**: Docker Engine 26+, Docker Compose 3.8+
+- **Data Manipulation & Contracts**: Pandas 2.1.4 (Airflow) / 2.2.2 (Local), Pydantic 2.7.4, Pydantic-Settings 2.2.1
+- **Database Connectivity**: psycopg2-binary 2.9.9 (`ThreadedConnectionPool`), SQLAlchemy 1.4.x (`>=1.4.36,<2.0.0`)
+- **Web Extraction**: Requests 2.31.0 (Airflow) / 2.32.3 (Local) with Exponential Backoff & Jitter, BeautifulSoup4 4.12.3
+- **Container Infrastructure**: Docker Engine 26+, Docker Compose v2
 - **Business Intelligence**: Streamlit 1.35+, Plotly 5.22+
-- **Test Automation & Quality**: pytest 8.2.2, pytest-cov (85% statement coverage)
+- **Test Automation & Quality**: pytest, pytest-cov (**61 passed, 1 skipped locally**; **94% coverage** on selected `src/` modules; `DagBag` verified inside Airflow; **0 flake8 errors**)
 
 ---
 
@@ -100,17 +100,17 @@ cp .env.example .env
 ```
 *(The default `.env` is pre-configured with local credentials and ready to run immediately).*
 
-### 3. Generate Synthetic Seed Data
-Generate 1,000 realistic Egyptian customer profiles, 10,000 order transactions (with intentional 2% dirty records for DLQ verification), and mock catalog fixtures:
+### 3. Input Datasets & Synthetic Seed Generator
+For fast local & Airflow verification, `.env` defaults `CSV_ORDERS_PATH=data/test/orders_small.csv` (1,000 rows, including controlled malformed rows) alongside `data/raw/customers.csv` (250,000 rows) or test fixtures in `tests/fixtures/`. You can also generate full stress-test datasets locally using:
 ```bash
 make seed-data
 # Alternatively:
-python3 scripts/generate_sample_data.py
+python3 scripts/generate_sample_data.py --orders 10000 --customers 1000
 ```
-**Artifacts Generated**:
-- `data/raw/customers.csv` (1,000 rows)
-- `data/raw/orders.csv` (10,000 rows)
-- `tests/fixtures/mock_api_products.json` (50 products)
+**Key Artifacts**:
+- `data/test/orders_small.csv` (1,000 order transactions for fast end-to-end Airflow runs)
+- `tests/fixtures/mock_api_products.json` (50 catalog products for offline/fallback mode)
+- `scripts/generate_sample_data.py` (Streaming generator for up to 5,000,000 orders & 250,000 customers in `data/raw/`)
 
 ### 4. Build & Launch Container Stack
 Build the custom ETL Airflow container and launch all services in detached mode:
@@ -137,7 +137,7 @@ Once the containers are healthy:
   *Username*: `admin` | *Password*: `admin`
 - **pgAdmin Console**: [http://localhost:5050](http://localhost:5050)  
   *Username*: `admin@ecommerce.local` | *Password*: `admin`
-- **PostgreSQL Data Warehouse**: `localhost:5432`  
+- **PostgreSQL Data Warehouse**: `localhost:5433`  
   *Database*: `ecommerce_dw` | *User*: `airflow` | *Password*: `airflow`
 
 ### 6. Trigger & Monitor the Airflow DAG
@@ -168,11 +168,24 @@ Open **[http://localhost:8501](http://localhost:8501)** to explore:
 ### 8. Run Automated Test Suite
 Run unit tests with test coverage reporting:
 ```bash
-make test
-# Alternatively:
-PYTHONPATH=. pytest -v --cov=src --cov-report=term-missing tests/
+PYTHONPATH=. pytest -v --cov=src/extraction --cov=src/transformation --cov=src/quality --cov=src/loading --cov=src/utils --cov-report=term-missing tests/
 ```
-All 25 unit tests execute with **85% statement coverage** across all `src/` modules.
+Latest verified run reports **61 passed, 1 skipped, 0 failed** (including live PostgreSQL integration tests on `localhost:5433`) with **94% statement coverage** across the core `src/` modules. The only locally skipped test (`test_airflow_dagbag_import_if_available`) runs and passes directly inside the `airflow-scheduler` container (`DagBag OK: ['ecommerce_etl_dag']`), and `flake8` reports **0 errors**.
+
+---
+
+## 📸 Verified Live Execution Screenshots
+
+### Apache Airflow (`http://localhost:8080`)
+- **DAGs Overview**: ![Airflow DAGs Overview](docs/assets/screenshots/01_airflow_dags_overview.png)
+- **All 7 Tasks `success` Graph View**: ![Airflow DAG Graph Success](docs/assets/screenshots/02_airflow_dag_graph_success.png)
+- **Data Quality Gate Execution Logs (`97.44%` Pass Rate / `6,429` Quarantined)**: ![Airflow Task Logs](docs/assets/screenshots/03_airflow_task_logs.png)
+
+### Interactive Streamlit BI Portal (`http://localhost:8501`)
+- **Screen 1 — Executive Sales Overview**: ![Dashboard Screen 1](docs/assets/screenshots/04_dashboard_screen1_executive.png)
+- **Screen 2 — Product Intelligence & Margin Analytics**: ![Dashboard Screen 2](docs/assets/screenshots/05_dashboard_screen2_products.png)
+- **Screen 3 — Customer Lifecycle & Retention Cohorts**: ![Dashboard Screen 3](docs/assets/screenshots/06_dashboard_screen3_cohorts.png)
+- **Screen 4 — Pipeline Quality & DLQ Observability**: ![Dashboard Screen 4](docs/assets/screenshots/07_dashboard_screen4_quality_dlq.png)
 
 ### 9. Teardown
 To terminate and clean up containers:

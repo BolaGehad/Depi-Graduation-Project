@@ -117,7 +117,7 @@ def test_airflow_dagbag_import_if_available():
     dag_bag = DagBag(dag_folder=os.path.dirname(DAG_FILE), include_examples=False)
     assert len(dag_bag.import_errors) == 0, f"DAG import errors: {dag_bag.import_errors}"
 
-    dag = dag_bag.get_dag("ecommerce_etl_dag")
+    dag = dag_bag.dags.get("ecommerce_etl_dag")
     assert dag is not None
     assert dag.catchup is False
     assert dag.max_active_runs == 1

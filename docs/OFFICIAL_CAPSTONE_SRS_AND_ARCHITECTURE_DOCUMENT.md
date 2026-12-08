@@ -3,9 +3,10 @@ title: "E-Commerce Data Integration & Analytics Pipeline"
 subtitle: "Comprehensive System Requirements Specification (SRS) & Architecture Design Document"
 author:
   - "Digital Egypt Pioneers Initiative (DEPI) — Data Engineering Track"
-  - "Ministry of Communications and Information Technology (MCIT)"
-  - "Solo Engineering Fellow (Emulating 5 Virtual Cross-Functional Personas)"
-date: "October 2026"
+  - "Ministry of Communications and Information Technology (MCIT), Egypt"
+  - "Executing Partner: EYouth Learning Platform"
+  - "Author: Bola Gehad Sarofim"
+date: "December 2026"
 geometry: "margin=1in"
 fontsize: "11pt"
 documentclass: "report"
@@ -21,12 +22,12 @@ toc-depth: 3
 | :--- | :--- |
 | **Project Name** | E-Commerce Data Integration & Analytics Pipeline |
 | **Initiative** | Digital Egypt Pioneers Initiative (DEPI) — Capstone Track |
-| **Sponsoring Body**| Ministry of Communications and Information Technology (MCIT), Egypt |
-| **Author / Lead** | Solo Data Engineering Fellow |
-| **Virtual Team** | `@architect`, `@data-engineer`, `@analytics-engineer`, `@data-qa`, `@devops` |
-| **Document Version**| 2.1 (Curated 14 Canonical DEPI Figures Baseline) |
+| **Sponsoring Body** | Ministry of Communications and Information Technology (MCIT), Egypt |
+| **Partner Organization** | EYouth Learning Platform |
+| **Author** | Bola Gehad Sarofim (Data Engineering Track Fellow) |
+| **Document Version** | 3.0 (Verified Production Baseline & Full Defense Edition) |
 | **Standard** | IEEE 830-1998 (SRS) & ISO/IEC/IEEE 42010 (Architecture Description) |
-| **Classification** | Academic / Technical Capstone Defense Specification |
+| **Classification** | Official Academic & Technical Capstone Defense Specification |
 
 ---
 

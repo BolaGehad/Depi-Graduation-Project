@@ -539,7 +539,7 @@ with st.sidebar:
         st.rerun()
     st.caption(f"Queried: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     st.caption("Target Delivery: 2026 | Milestone 4 Verified")
-    st.caption("Solo Engineering Fellow: 5 Personas")
+    st.caption("DEPI Capstone | Data Engineering Track")
 
 # ----------------------------------------------------------------------------
 # 5. Screen 1: Executive Sales & Revenue Overview (Figure 6.1 Realization)

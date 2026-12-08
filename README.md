@@ -1,9 +1,16 @@
 # E-Commerce Data Integration & Analytics Pipeline
 
-> **Digital Egypt Pioneers Initiative (DEPI) — Data Engineering Capstone Project**  
-> **Author & Lead**: Solo Data Engineer (Emulating a 5-Role Virtual Cross-Functional Team)  
-> **Target Delivery**: October 2026 – December 2026  
-> **Status (2026-12-06 Verified)**: **End-to-end verified in Docker, Apache Airflow 2.9.2, PostgreSQL 16 (port 5433), and Streamlit BI Dashboard (port 8501); 61/61 local tests pass (94% coverage on core `src/` modules) + DagBag verified inside Airflow container + 0 flake8 errors.**
+[![DEPI Capstone CI/CD](https://github.com/BolaGehad/Depi-Graduation-Project/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/BolaGehad/Depi-Graduation-Project/actions/workflows/ci-cd.yml)
+![Python](https://img.shields.io/badge/Python-3.11%2B-1d4ed8?logo=python&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-0f766e?logo=postgresql&logoColor=white)
+![Apache Airflow](https://img.shields.io/badge/Apache%20Airflow-2.9.2-017cee?logo=apacheairflow&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose%20v2-2496ed?logo=docker&logoColor=white)
+![Coverage](https://img.shields.io/badge/Tests-62%20Passed%20(CI)-16a34a)
+
+> **Initiative**: Digital Egypt Pioneers Initiative (DEPI) — Ministry of Communications and Information Technology (MCIT), Egypt  
+> **Executing Partner**: EYouth Learning Platform | **Track**: Data Engineering  
+> **Author**: Bola Gehad Sarofim  
+> **Status (Verified)**: **End-to-end verified across Docker Compose, Apache Airflow 2.9.2, PostgreSQL 16 (port 5433), and Streamlit BI Dashboard (port 8501); 62/62 automated tests pass in GitHub Actions CI (`90%` total coverage) + 61/61 non-skipped local tests (`94%` ETL coverage) + `0` flake8 errors.**
 
 ---
 
@@ -195,11 +202,12 @@ make down
 
 ---
 
-## 🏛️ Project Governance & Team Roles
+## 🏛️ Engineering Scope & Architectural Domains
 
-This capstone is authored under the **5-Role Virtual Engineering Framework** documented in [`AGENTS.md`](AGENTS.md):
-- `@architect` (Lead Data Architect): Medallion architecture, DDLs, and dimensional models.
-- `@data-engineer` (Senior Data Engineer): Multi-source extractors, transforms, and Airflow DAG.
-- `@analytics-engineer` (Analytics & BI Engineer): Analytical SQL views, metric definitions, and Streamlit dashboard.
-- `@data-qa` (Data Quality & Observability Engineer): Pydantic contracts, DLQ isolation, test plan (TC-01 to TC-20), and bug reports.
-- `@devops` (DevOps & DataOps Engineer): Docker orchestration, CI/CD, non-root security, Makefile, and User Manual.
+| Domain | Core Deliverables |
+| :--- | :--- |
+| **Data Architecture & Modeling** | Medallion Architecture (`bronze` $\to$ `silver` $\to$ `gold`), PostgreSQL 16 DDLs, Kimball Star Schema (`fact_sales`, `dim_customer`, `dim_product`, `dim_date`) |
+| **ETL/ELT & Orchestration** | Paginated REST API, BeautifulSoup web scraper, chunked CSV ingestion, PII masking, idempotent upserts, Apache Airflow 2.9.2 DAG (`ecommerce_etl_dag`) |
+| **Analytics & BI Serving Layer** | Pre-computed SQL analytical views (`sql/views/`) and interactive 4-screen Streamlit & Plotly BI Portal |
+| **Data Quality & Testing** | Pydantic schema contracts, Silver Dead-Letter Queue (`stg_quarantine_records`), automated `pytest` suite (`62/62` passing in CI) |
+| **DevOps & CI/CD** | Multi-container Docker Compose stack (`postgres-warehouse`, `airflow-webserver`, `airflow-scheduler`, `pgadmin-ui`), GitHub Actions (`flake8`, `compileall`, `pytest`) |

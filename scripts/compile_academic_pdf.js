@@ -374,6 +374,12 @@ const academicStyle = `
         page-break-after: avoid;
     }
 
+    h1.section-start {
+        break-before: page;
+        page-break-before: always;
+        margin-top: 0;
+    }
+
     h2 {
         font-size: 12.5pt;
         color: #1e3a8a;
@@ -599,6 +605,14 @@ const academicStyle = `
     }
 </style>
 `;
+
+// Ensure every SECTION and Appendix heading begins at the top of a new page
+html = html.replace(/<h1([^>]*)>((?:SECTION\s+\d+:|Appendix:)[\s\S]*?)<\/h1>/gi, (m, attrs, inner) => {
+    if (/class="/i.test(attrs)) {
+        return `<h1${attrs.replace(/class="([^"]*)"/i, 'class="$1 section-start"')}>${inner}</h1>`;
+    }
+    return `<h1${attrs} class="section-start">${inner}</h1>`;
+});
 
 html = html.replace('</head>', `${academicStyle}\n</head>`);
 fs.writeFileSync(TEMP_HTML, html, 'utf8');

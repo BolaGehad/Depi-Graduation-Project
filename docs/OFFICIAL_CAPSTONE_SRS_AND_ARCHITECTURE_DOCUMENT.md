@@ -37,8 +37,6 @@ The **E-Commerce Data Integration & Analytics Pipeline** is an automated, produc
 
 Utilizing a relational **Medallion Data Architecture** (Bronze $\to$ Silver $\to$ Gold) hosted on **PostgreSQL 16**, the pipeline validates incoming records against strict schema contracts, isolates malformed rows into an auditable Dead-Letter Queue (DLQ), cleanses and standardizes formats, and populates Ralph Kimball’s **Dimensional Star Schema** (`fact_sales`, `dim_customer`, `dim_product`, `dim_date`). Orchestrated end-to-end via **Apache Airflow 2.9.2** with automated retries and idempotency guarantees, and containerized within **Docker Compose**, the platform cuts analytical reporting latency from 72 hours to under 5 minutes while maintaining a $\ge 95\%$ data quality pass rate and zero duplicate fact rows.
 
-\newpage
-
 # Table of Canonical Figures
 
 - **Figure 1.1**: Project Gantt Schedule

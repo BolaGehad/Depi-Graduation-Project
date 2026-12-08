@@ -37,7 +37,7 @@ const mcitLogoUri = loadLogoDataUri('mcit_logo.png');
 const formalCoverHtml = `
 <div class="cover-page">
     <div class="cover-frame">
-        <div class="cover-top-accent"></div>
+        <div class="cover-top-band"></div>
         <div class="cover-logos">
             <div class="logo-slot logo-left">
                 ${depiLogoUri ? `<img src="${depiLogoUri}" alt="DEPI Logo">` : ''}
@@ -56,44 +56,40 @@ const formalCoverHtml = `
             <div class="ar-title">وزارة الاتصالات وتكنولوجيا المعلومات – مبادرة رواد مصر الرقمية</div>
             <div class="en-ministry">MINISTRY OF COMMUNICATIONS AND INFORMATION TECHNOLOGY (MCIT)</div>
             <div class="en-initiative">DIGITAL EGYPT PIONEERS INITIATIVE (DEPI)</div>
-            <div class="partner-badge">IN STRATEGIC EXECUTION WITH EYOUTH LEARNING PLATFORM</div>
+            <div class="partner-line">In Strategic Partnership with EYouth Learning Platform</div>
         </div>
 
-        <div class="cover-title-card">
-            <div class="doc-kicker">DATA ENGINEERING CAPSTONE PROJECT — FINAL DEFENSE SPECIFICATION</div>
+        <div class="cover-title-section">
+            <div class="doc-kicker">DATA ENGINEERING CAPSTONE — TECHNICAL SYSTEM SPECIFICATION</div>
+            <div class="title-rule-top"></div>
             <h1 class="cover-main-title">E-COMMERCE DATA INTEGRATION &amp; ANALYTICS PIPELINE</h1>
             <p class="cover-subtitle">
-                Architectural Specification, Relational Medallion Implementation, Automated Quality Gates &amp; End-to-End Verification Report
+                Architectural Specification, Relational Medallion Implementation, Data Quality Governance, and End-to-End Verification Report
             </p>
+            <div class="title-rule-bottom"></div>
         </div>
 
-        <div class="cover-highlights">
-            <span class="pill pill-blue">Medallion Architecture (Bronze → Silver → Gold)</span>
-            <span class="pill pill-emerald">Apache Airflow 2.9.2</span>
-            <span class="pill pill-indigo">PostgreSQL 16 Star Schema</span>
-            <span class="pill pill-amber">Streamlit BI Portal</span>
-        </div>
-
-        <div class="cover-meta-grid">
-            <div class="meta-col">
-                <div class="meta-label">PRESENTED BY</div>
-                <div class="meta-primary">Bola Gehad Sarofim</div>
-                <div class="meta-secondary">Data Engineering Track Fellow</div>
-                <div class="meta-link">github.com/BolaGehad/Depi-Graduation-Project</div>
+        <div class="cover-bottom-section">
+            <div class="cover-meta-grid">
+                <div class="meta-col">
+                    <div class="meta-label">Prepared By</div>
+                    <div class="meta-primary">Bola Gehad Sarofim</div>
+                    <div class="meta-secondary">Data Engineering Track Fellow</div>
+                    <div class="meta-secondary">Cairo, Egypt</div>
+                </div>
+                <div class="meta-col">
+                    <div class="meta-label">Program &amp; Academic Governance</div>
+                    <div class="meta-primary">Track: Data Engineering</div>
+                    <div class="meta-secondary">Sponsoring Body: MCIT — DEPI</div>
+                    <div class="meta-secondary">Executing Partner: EYouth Learning</div>
+                </div>
             </div>
-            <div class="meta-col">
-                <div class="meta-label">PROGRAM &amp; TRACK SUPERVISION</div>
-                <div class="meta-primary">Track: Data Engineering</div>
-                <div class="meta-secondary">Sponsoring Body: MCIT — DEPI</div>
-                <div class="meta-secondary">Executing Partner: EYouth Learning</div>
-                <div class="meta-status">Status: 100% Verified &amp; Defense Ready</div>
-            </div>
-        </div>
 
-        <div class="cover-footer-bar">
-            <span>Classification: Official Academic Deliverable</span>
-            <span>Standard: IEEE 830 / Kimball Dimensional Architecture</span>
-            <span>Cairo, Egypt • December 2026</span>
+            <div class="cover-footer-bar">
+                <span>Document Version: 3.0</span>
+                <span>Standard: IEEE 830-1998 / ISO 42010</span>
+                <span>December 2026</span>
+            </div>
         </div>
     </div>
 </div>
@@ -173,32 +169,33 @@ const academicStyle = `
         page-break-after: avoid;
     }
 
-    /* Formal Colorful DEPI Cover Page */
+    /* Formal Print-Ready DEPI Cover Page */
     .cover-page {
         break-after: page;
         page-break-after: page;
-        padding: 4mm 0;
+        padding: 0;
     }
 
     .cover-frame {
-        border: 1.5pt solid #1e3a8a;
-        border-radius: 8px;
+        min-height: 248mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        border: 1.5pt solid #0f2942;
         background: #ffffff;
-        overflow: hidden;
-        box-shadow: 0 4px 14px rgba(15, 41, 66, 0.08);
     }
 
-    .cover-top-accent {
-        height: 7px;
-        background: linear-gradient(90deg, #0f2942 0%, #1d4ed8 38%, #059669 72%, #d97706 100%);
+    .cover-top-band {
+        height: 6pt;
+        background-color: #0f2942;
+        border-bottom: 2pt solid #b45309;
     }
 
     .cover-logos {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 16pt 22pt 12pt 22pt;
-        background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+        padding: 18pt 24pt 14pt 24pt;
     }
 
     .logo-slot {
@@ -212,7 +209,7 @@ const academicStyle = `
     .logo-right { justify-content: flex-end; }
 
     .logo-left img {
-        height: 54pt;
+        height: 56pt;
         width: auto;
         object-fit: contain;
     }
@@ -224,27 +221,27 @@ const academicStyle = `
     }
 
     .logo-right img {
-        height: 50pt;
+        height: 52pt;
         width: auto;
         object-fit: contain;
     }
 
     .cover-divider {
-        height: 1px;
-        margin: 0 22pt;
-        background: linear-gradient(90deg, #cbd5e1, #1d4ed8, #cbd5e1);
+        height: 1pt;
+        margin: 0 24pt;
+        background-color: #cbd5e1;
     }
 
     .cover-ministry-block {
         text-align: center;
-        padding: 18pt 20pt 10pt 20pt;
+        padding: 16pt 24pt 8pt 24pt;
     }
 
     .ar-title {
-        font-size: 13.5pt;
+        font-size: 14pt;
         font-weight: 700;
         color: #0f2942;
-        margin-bottom: 5pt;
+        margin-bottom: 6pt;
         direction: rtl;
     }
 
@@ -259,90 +256,75 @@ const academicStyle = `
     .en-initiative {
         font-size: 10.5pt;
         font-weight: 700;
-        color: #1d4ed8;
-        letter-spacing: 0.5pt;
-        margin-bottom: 10pt;
-    }
-
-    .partner-badge {
-        display: inline-block;
-        padding: 4pt 12pt;
-        border: 1px solid #1e40af;
-        border-radius: 4px;
-        background-color: #eff6ff;
         color: #1e3a8a;
-        font-size: 8pt;
-        font-weight: 700;
         letter-spacing: 0.5pt;
+        margin-bottom: 6pt;
     }
 
-    .cover-title-card {
-        margin: 18pt 22pt 14pt 22pt;
-        padding: 20pt 18pt;
-        background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
-        border: 1px solid #bfdbfe;
-        border-left: 5px solid #1d4ed8;
-        border-radius: 6px;
+    .partner-line {
+        font-size: 9pt;
+        font-weight: 600;
+        color: #475569;
+    }
+
+    .cover-title-section {
+        margin: 18pt 28pt;
         text-align: center;
     }
 
     .doc-kicker {
         font-size: 8.5pt;
         font-weight: 700;
-        color: #059669;
-        letter-spacing: 1pt;
-        margin-bottom: 10pt;
+        color: #b45309;
+        letter-spacing: 1.1pt;
+        margin-bottom: 12pt;
+    }
+
+    .title-rule-top {
+        border-top: 2pt solid #0f2942;
+        margin-bottom: 20pt;
+    }
+
+    .title-rule-bottom {
+        border-bottom: 1pt solid #94a3b8;
+        margin-top: 20pt;
     }
 
     .cover-main-title {
-        font-size: 19pt !important;
+        font-size: 21pt !important;
         color: #0f2942 !important;
         border: none !important;
         background: none !important;
         padding: 0 !important;
-        margin: 0 0 10pt 0 !important;
+        margin: 0 0 12pt 0 !important;
         break-before: auto !important;
         page-break-before: auto !important;
         line-height: 1.25;
+        letter-spacing: 0.2pt;
     }
 
     .cover-subtitle {
-        font-size: 10pt;
-        color: #475569;
+        font-size: 10.5pt;
+        color: #334155;
         text-align: center !important;
         margin: 0 auto;
-        max-width: 90%;
+        max-width: 88%;
+        line-height: 1.5;
     }
 
-    .cover-highlights {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 6pt;
-        margin: 6pt 22pt 18pt 22pt;
+    .cover-bottom-section {
+        margin-top: auto;
     }
-
-    .pill {
-        font-size: 7.8pt;
-        font-weight: 600;
-        padding: 3.5pt 9pt;
-        border-radius: 12px;
-    }
-
-    .pill-blue { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
-    .pill-emerald { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
-    .pill-indigo { background: #e0e7ff; color: #3730a3; border: 1px solid #a5b4fc; }
-    .pill-amber { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
 
     .cover-meta-grid {
         display: flex;
         justify-content: space-between;
-        gap: 20pt;
-        margin: 10pt 22pt 18pt 22pt;
-        padding: 14pt 16pt;
+        gap: 24pt;
+        margin: 0 24pt 16pt 24pt;
+        padding: 14pt 18pt;
+        border-top: 1pt solid #cbd5e1;
+        border-bottom: 1pt solid #cbd5e1;
         background-color: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 6px;
     }
 
     .meta-col {
@@ -352,9 +334,9 @@ const academicStyle = `
     .meta-label {
         font-size: 7.5pt;
         font-weight: 700;
-        color: #1d4ed8;
+        color: #1e3a8a;
         letter-spacing: 0.7pt;
-        margin-bottom: 6pt;
+        margin-bottom: 5pt;
         text-transform: uppercase;
     }
 
@@ -367,59 +349,35 @@ const academicStyle = `
 
     .meta-secondary {
         font-size: 8.8pt;
-        color: #475569;
+        color: #334155;
         margin-bottom: 2pt;
-    }
-
-    .meta-link {
-        font-size: 8.2pt;
-        color: #1d4ed8;
-        margin-top: 4pt;
-    }
-
-    .meta-status {
-        font-size: 8.5pt;
-        font-weight: 700;
-        color: #059669;
-        margin-top: 4pt;
     }
 
     .cover-footer-bar {
         display: flex;
         justify-content: space-between;
-        padding: 9pt 22pt;
+        padding: 9pt 24pt;
         background-color: #0f2942;
-        color: #e2e8f0;
-        font-size: 7.8pt;
+        color: #f8fafc;
+        font-size: 8pt;
         font-weight: 500;
     }
 
     h1 {
-        font-size: 16.5pt;
+        font-size: 15.5pt;
         color: #0f2942;
-        background: linear-gradient(90deg, #eff6ff 0%, #ffffff 100%);
-        border-left: 4px solid #1d4ed8;
-        border-bottom: 1.5px solid #bfdbfe;
-        padding: 6pt 10pt;
-        border-radius: 0 4px 4px 0;
+        border-bottom: 1.75pt solid #0f2942;
+        padding-bottom: 4pt;
         margin-top: 20pt;
-        margin-bottom: 12pt;
-        break-before: page;
-        page-break-before: page;
-    }
-
-    /* Prevent page break before the first content heading after cover */
-    .cover-page + h1,
-    body > h1:first-of-type,
-    header > h1:first-of-type {
-        break-before: auto !important;
-        page-break-before: auto !important;
+        margin-bottom: 11pt;
+        break-after: avoid;
+        page-break-after: avoid;
     }
 
     h2 {
-        font-size: 13pt;
-        color: #1e40af;
-        border-bottom: 1.5px solid #dbeafe;
+        font-size: 12.5pt;
+        color: #1e3a8a;
+        border-bottom: 0.75pt solid #cbd5e1;
         padding-bottom: 3pt;
         margin-top: 16pt;
         margin-bottom: 8pt;
@@ -428,10 +386,10 @@ const academicStyle = `
     }
 
     h3 {
-        font-size: 11.5pt;
-        color: #1976d2;
-        margin-top: 14pt;
-        margin-bottom: 6pt;
+        font-size: 11pt;
+        color: #0f766e;
+        margin-top: 13pt;
+        margin-bottom: 5pt;
         break-after: avoid;
         page-break-after: avoid;
     }
@@ -660,16 +618,10 @@ console.log('=== Step 3: Compiling Master Academic PDF with Headless Chrome & Pu
         path: OUTPUT_PDF,
         preferCSSPageSize: true,
         displayHeaderFooter: true,
-        headerTemplate: `
-            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 8pt; width: 100%; padding: 0 15mm; display: flex; justify-content: space-between; color: #1e3a8a; border-bottom: 1px solid #93c5fd; padding-bottom: 3px;">
-                <span style="font-weight: 600;">Digital Egypt Pioneers Initiative (DEPI) — Capstone Specification</span>
-                <span>MCIT • EYouth • Data Engineering Track</span>
-            </div>
-        `,
+        headerTemplate: `<div></div>`,
         footerTemplate: `
-            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 8pt; width: 100%; padding: 0 15mm; display: flex; justify-content: space-between; color: #475569; border-top: 1px solid #93c5fd; padding-top: 3px;">
-                <span>E-Commerce Data Integration &amp; Analytics Pipeline</span>
-                <span style="font-weight: 600; color: #1e3a8a;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>
+            <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 8pt; width: 100%; padding: 0 15mm; text-align: right; color: #475569;">
+                <span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>
             </div>
         `,
         printBackground: true

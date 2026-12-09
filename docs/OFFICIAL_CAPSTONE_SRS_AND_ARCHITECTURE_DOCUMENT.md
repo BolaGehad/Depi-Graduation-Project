@@ -5,7 +5,7 @@ author:
   - "Digital Egypt Pioneers Initiative (DEPI) — Data Engineering Track"
   - "Ministry of Communications and Information Technology (MCIT), Egypt"
   - "Executing Partner: EYouth Learning Platform"
-  - "Author: Bola Gehad Sarofim"
+  - "Authors: Bola Gehad Sarofim & Mohammed Ali Abubaker"
 date: "December 2026"
 geometry: "margin=1in"
 fontsize: "11pt"
@@ -24,7 +24,7 @@ toc-depth: 3
 | **Initiative** | Digital Egypt Pioneers Initiative (DEPI) — Capstone Track |
 | **Sponsoring Body** | Ministry of Communications and Information Technology (MCIT), Egypt |
 | **Partner Organization** | EYouth Learning Platform |
-| **Author** | Bola Gehad Sarofim (Data Engineering Track Fellow) |
+| **Authors / Team** | 1. Bola Gehad Sarofim<br>2. Mohammed Ali Abubaker (Data Engineering Track Fellows) |
 | **Document Version** | 3.0 (Verified Production Baseline & Full Defense Edition) |
 | **Standard** | IEEE 830-1998 (SRS) & ISO/IEC/IEEE 42010 (Architecture Description) |
 | **Classification** | Official Academic & Technical Capstone Defense Specification |

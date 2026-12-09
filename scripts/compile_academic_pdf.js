@@ -72,10 +72,10 @@ const formalCoverHtml = `
         <div class="cover-bottom-section">
             <div class="cover-meta-grid">
                 <div class="meta-col">
-                    <div class="meta-label">Prepared By</div>
-                    <div class="meta-primary">Bola Gehad Sarofim</div>
-                    <div class="meta-secondary">Data Engineering Track Fellow</div>
-                    <div class="meta-secondary">Cairo, Egypt</div>
+                    <div class="meta-label">Presented By (Graduation Team)</div>
+                    <div class="meta-primary">1. Bola Gehad Sarofim</div>
+                    <div class="meta-primary">2. Mohammed Ali Abubaker</div>
+                    <div class="meta-secondary">Data Engineering Track Fellows • Cairo, Egypt</div>
                 </div>
                 <div class="meta-col">
                     <div class="meta-label">Program &amp; Academic Governance</div>

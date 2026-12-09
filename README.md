@@ -9,7 +9,7 @@
 
 > **Initiative**: Digital Egypt Pioneers Initiative (DEPI) — Ministry of Communications and Information Technology (MCIT), Egypt  
 > **Executing Partner**: EYouth Learning Platform | **Track**: Data Engineering  
-> **Author**: Bola Gehad Sarofim  
+> **Authors**: Bola Gehad Sarofim & Mohammed Ali Abubaker  
 > **Status (Verified)**: **End-to-end verified across Docker Compose, Apache Airflow 2.9.2, PostgreSQL 16 (port 5433), and Streamlit BI Dashboard (port 8501); 62/62 automated tests pass in GitHub Actions CI (`90%` total coverage) + 61/61 non-skipped local tests (`94%` ETL coverage) + `0` flake8 errors.**
 
 ---
@@ -73,7 +73,7 @@ flowchart LR
 | **Phase 2** | **SRS** | Master Academic System Design Specification | **100% PUBLISHED** | [`docs/DEPI_Capstone_System_Design_Specification.pdf`](docs/DEPI_Capstone_System_Design_Specification.pdf) |
 | **Phase 3** | **M3** | ETL Implementation & Airflow Orchestration | **100% VERIFIED** | [`src/`](src/), [`dags/`](dags/), [`sql/`](sql/) |
 | **Phase 4** | **M4** | Testing, Quality Assurance & Bug Reports | **61 Passed (94% Cover)** | [`docs/03_testing_qa/`](docs/03_testing_qa/) |
-| **Phase 4** | **M4** | User Manual, Technical Thesis & Defense | **100% READY** | [`docs/04_final_reports/`](docs/04_final_reports/) |
+| **Phase 4** | **M4** | User Manual, Technical Thesis & Defense Deck | **100% READY** | [`docs/04_final_reports/`](docs/04_final_reports/), [`DEPI_Capstone_Presentation.pptx`](docs/04_final_reports/DEPI_Capstone_Presentation.pptx) |
 
 ---
 

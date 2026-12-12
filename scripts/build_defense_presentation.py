@@ -1,12 +1,15 @@
 """
 scripts/build_defense_presentation.py
 -------------------------------------
-Builds the executive DEPI Capstone Graduation Defense PowerPoint presentation (.pptx)
-with native OpenXML slide transitions, staggered entrance animations, official logos,
-verified architecture diagrams, live execution screenshots, and speaker notes.
+Builds the concise 11-slide storytelling DEPI Capstone Graduation Defense PowerPoint
+(.pptx) with native OpenXML transitions, staggered animations, official logos,
+high-DPI diagrams & cropped live screenshots, bold color-highlighted typography,
+team & mentor attribution, and speaker notes.
 """
 
 import os
+import re
+import subprocess
 from typing import Dict, List, Optional, Tuple
 
 from lxml import etree
@@ -23,10 +26,12 @@ DIAGRAMS_DIR = os.path.join(DOCS_DIR, "assets", "diagrams")
 SCREENSHOTS_DIR = os.path.join(DOCS_DIR, "assets", "screenshots")
 LOGOS_DIR = os.path.join(DOCS_DIR, "assets", "logos")
 OUTPUT_PPTX = os.path.join(DOCS_DIR, "04_final_reports", "DEPI_Capstone_Presentation.pptx")
+TMP_ASSETS_DIR = "/tmp/depi_pptx_assets"
 
 # Widescreen 16:9 Canvas
 SLIDE_W = Inches(13.333)
 SLIDE_H = Inches(7.5)
+TOTAL_SLIDES = 11
 
 # Executive Color Palette
 NAVY_DARK = RGBColor(11, 25, 44)  # #0B192C
@@ -39,6 +44,7 @@ TEAL = RGBColor(15, 118, 110)  # #0F766E
 AMBER = RGBColor(217, 119, 6)  # #D97706
 AMBER_BRIGHT = RGBColor(245, 158, 11)  # #F59E0B
 RED = RGBColor(220, 38, 38)  # #DC2626
+CORAL_BRIGHT = RGBColor(248, 113, 113)  # #F87171
 SLATE_900 = RGBColor(15, 23, 42)  # #0F172A
 SLATE_800 = RGBColor(30, 41, 59)  # #1E293B
 SLATE_700 = RGBColor(51, 65, 85)  # #334155
@@ -52,10 +58,281 @@ EMERALD_TINT = RGBColor(236, 253, 245)
 AMBER_TINT = RGBColor(255, 251, 235)
 RED_TINT = RGBColor(254, 242, 242)
 
+COLOR_TOKENS: Dict[str, RGBColor] = {
+    "navy": NAVY,
+    "blue": BLUE,
+    "sky": SKY,
+    "emerald": EMERALD,
+    "green": EMERALD_BRIGHT,
+    "teal": TEAL,
+    "amber": AMBER,
+    "gold": AMBER_BRIGHT,
+    "red": RED,
+    "coral": CORAL_BRIGHT,
+    "white": WHITE,
+    "slate": SLATE_800,
+}
+
 FONT_FAMILY = "Calibri"
 P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
+TOKEN_RE = re.compile(r"\{\{([a-z]+):([^}]+)\}\}")
 
 
+# ---------------------------------------------------------------------------
+# High-DPI Asset Preparation (Logos, Cropped Screenshots, Widescreen ERD)
+# ---------------------------------------------------------------------------
+def _prepare_assets() -> Dict[str, str]:
+    """Generates high-DPI assets and tightly cropped screenshots in /tmp."""
+    os.makedirs(TMP_ASSETS_DIR, exist_ok=True)
+
+    eyouth_hi = os.path.join(TMP_ASSETS_DIR, "eyouth_logo_hi.png")
+    eyouth_svg = os.path.join(LOGOS_DIR, "eyouth_logo.svg")
+    subprocess.run(
+        ["rsvg-convert", "-w", "1200", eyouth_svg, "-o", eyouth_hi],
+        check=True,
+    )
+
+    # Tight high-zoom crops of live screenshots (removing empty sidebars/margins)
+    crops = {
+        "airflow_graph": (
+            os.path.join(SCREENSHOTS_DIR, "02_airflow_dag_graph_success.png"),
+            (10, 125, 1430, 815),
+        ),
+        "airflow_logs": (
+            os.path.join(SCREENSHOTS_DIR, "03_airflow_task_logs.png"),
+            (515, 735, 1425, 868),
+        ),
+        "dash_exec": (
+            os.path.join(SCREENSHOTS_DIR, "04_dashboard_screen1_executive.png"),
+            (365, 92, 1395, 792),
+        ),
+        "dash_dlq": (
+            os.path.join(SCREENSHOTS_DIR, "07_dashboard_screen4_quality_dlq.png"),
+            (55, 90, 1385, 650),
+        ),
+    }
+    paths: Dict[str, str] = {"eyouth_hi": eyouth_hi}
+    for key, (src, box) in crops.items():
+        dst = os.path.join(TMP_ASSETS_DIR, f"{key}_crop.png")
+        with Image.open(src) as im:
+            cropped = im.crop(box)
+            cropped.save(dst, format="PNG")
+        paths[key] = dst
+
+    paths["star_schema_hd"] = _render_widescreen_star_schema(
+        os.path.join(TMP_ASSETS_DIR, "star_schema_hd.png")
+    )
+    return paths
+
+
+def _render_widescreen_star_schema(out_path: str) -> str:
+    """Renders an ultra-sharp 2x retina widescreen Star Schema ERD using Chrome."""
+    html_path = os.path.join(TMP_ASSETS_DIR, "star_schema_hd.html")
+    html_doc = """<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1400px; height: 540px;
+    background: #F8FAFC;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    position: relative;
+    overflow: hidden;
+  }
+  svg.links {
+    position: absolute; inset: 0; width: 1400px; height: 540px; pointer-events: none;
+  }
+  .tbl {
+    position: absolute;
+    background: #FFFFFF;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(15, 41, 66, 0.12);
+    overflow: hidden;
+    border: 2.5px solid #CBD5E1;
+  }
+  .hdr {
+    padding: 10px 14px;
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: rgba(255,255,255,0.22);
+  }
+  .rows { padding: 8px 14px 10px 14px; }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid #F1F5F9;
+    font-size: 13.5px;
+    color: #1E293B;
+  }
+  .row:last-child { border-bottom: none; }
+  .col { font-weight: 700; font-family: 'Consolas', monospace; }
+  .typ { font-size: 12px; color: #64748B; font-weight: 600; }
+  .pk { color: #059669; background: #ECFDF5; padding: 1px 6px; border-radius: 4px;
+        font-size: 11px; font-weight: 800; margin-right: 6px; }
+  .fk { color: #1D4ED8; background: #EFF6FF; padding: 1px 6px; border-radius: 4px;
+        font-size: 11px; font-weight: 800; margin-right: 6px; }
+  .uq { color: #D97706; background: #FFFBEB; padding: 1px 6px; border-radius: 4px;
+        font-size: 11px; font-weight: 800; margin-right: 6px; }
+
+  #fact { left: 485px; top: 24px; width: 430px; border-color: #1D4ED8; }
+  #fact .hdr { background: linear-gradient(135deg, #0F2942, #1D4ED8); }
+
+  #cust { left: 26px; top: 55px; width: 365px; border-color: #0F766E; }
+  #cust .hdr { background: linear-gradient(135deg, #0F766E, #059669); }
+
+  #prod { left: 1005px; top: 24px; width: 370px; border-color: #D97706; }
+  #prod .hdr { background: linear-gradient(135deg, #B45309, #D97706); }
+
+  #date { left: 1005px; top: 288px; width: 370px; border-color: #0284C7; }
+  #date .hdr { background: linear-gradient(135deg, #0369A1, #0284C7); }
+
+  .fk-lbl {
+    font-size: 13px; font-weight: 800; fill: #0F2942;
+    font-family: 'Segoe UI', Arial, sans-serif;
+  }
+</style>
+</head>
+<body>
+  <svg class="links" viewBox="0 0 1400 540">
+    <defs>
+      <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+        <path d="M0,1 L9,5 L0,9 Z" fill="#1D4ED8"/>
+      </marker>
+    </defs>
+    <!-- dim_customer (1) -> fact_sales (N) -->
+    <path d="M 391 175 L 485 175" stroke="#0F766E" stroke-width="3.5" fill="none"
+          marker-end="url(#arr)"/>
+    <text x="415" y="164" class="fk-lbl">1 : N</text>
+
+    <!-- dim_product (1) -> fact_sales (N) -->
+    <path d="M 1005 140 L 915 140" stroke="#D97706" stroke-width="3.5" fill="none"
+          marker-end="url(#arr)"/>
+    <text x="942" y="128" class="fk-lbl">1 : N</text>
+
+    <!-- dim_date (1) -> fact_sales (N) -->
+    <path d="M 1005 385 L 955 385 L 955 215 L 915 215" stroke="#0284C7" stroke-width="3.5"
+          fill="none" marker-end="url(#arr)"/>
+    <text x="935" y="405" class="fk-lbl">1 : N</text>
+  </svg>
+
+  <div id="cust" class="tbl">
+    <div class="hdr"><span>gold.dim_customer</span><span class="badge">250,000 rows</span></div>
+    <div class="rows">
+      <div class="row"><span><span class="pk">PK</span><span class="col">customer_key</span>
+        </span><span class="typ">SERIAL</span></div>
+      <div class="row"><span><span class="uq">UQ</span><span class="col">customer_id</span>
+        </span><span class="typ">VARCHAR(100)</span></div>
+      <div class="row"><span><span class="col">first_name, last_name</span></span>
+        <span class="typ">VARCHAR(100)</span></div>
+      <div class="row"><span><span class="col">email_masked</span></span>
+        <span class="typ">PII Masked</span></div>
+      <div class="row"><span><span class="col">phone_masked</span></span>
+        <span class="typ">PII Masked</span></div>
+      <div class="row"><span><span class="col">city, state, country</span></span>
+        <span class="typ">Geography</span></div>
+      <div class="row"><span><span class="col">is_active, _is_current</span></span>
+        <span class="typ">SCD / Partial Idx</span></div>
+    </div>
+  </div>
+
+  <div id="fact" class="tbl">
+    <div class="hdr"><span>gold.fact_sales (Central Fact)</span>
+      <span class="badge">963 verified</span></div>
+    <div class="rows">
+      <div class="row"><span><span class="pk">PK</span><span class="col">sales_key</span>
+        </span><span class="typ">BIGSERIAL</span></div>
+      <div class="row"><span><span class="uq">UQ</span>
+        <span class="col">order_id + order_item_id</span></span>
+        <span class="typ">Idempotent Key</span></div>
+      <div class="row"><span><span class="fk">FK</span><span class="col">customer_key</span>
+        </span><span class="typ">→ dim_customer</span></div>
+      <div class="row"><span><span class="fk">FK</span><span class="col">product_key</span>
+        </span><span class="typ">→ dim_product</span></div>
+      <div class="row"><span><span class="fk">FK</span><span class="col">date_key</span>
+        </span><span class="typ">→ dim_date</span></div>
+      <div class="row"><span><span class="col">quantity, unit_price</span></span>
+        <span class="typ">INT / NUMERIC</span></div>
+      <div class="row"><span><span class="col">discount_amount</span></span>
+        <span class="typ">NUMERIC(12,2)</span></div>
+      <div class="row"><span><span class="col">tax_amount (14% VAT)</span></span>
+        <span class="typ">NUMERIC(12,2)</span></div>
+      <div class="row"><span><span class="col">gross_revenue, net_revenue</span></span>
+        <span class="typ">Core KPIs</span></div>
+      <div class="row"><span><span class="col">payment_method, _batch_id</span></span>
+        <span class="typ">Audit Lineage</span></div>
+    </div>
+  </div>
+
+  <div id="prod" class="tbl">
+    <div class="hdr"><span>gold.dim_product</span><span class="badge">50 rows</span></div>
+    <div class="rows">
+      <div class="row"><span><span class="pk">PK</span><span class="col">product_key</span>
+        </span><span class="typ">SERIAL</span></div>
+      <div class="row"><span><span class="uq">UQ</span>
+        <span class="col">product_id + source_system</span></span>
+        <span class="typ">API / Scraper</span></div>
+      <div class="row"><span><span class="col">title, category</span></span>
+        <span class="typ">VARCHAR</span></div>
+      <div class="row"><span><span class="col">base_price, current_retail_price</span>
+        </span><span class="typ">NUMERIC(12,2)</span></div>
+      <div class="row"><span><span class="col">rating_rate, is_available</span></span>
+        <span class="typ">Catalog</span></div>
+    </div>
+  </div>
+
+  <div id="date" class="tbl">
+    <div class="hdr"><span>gold.dim_date</span><span class="badge">1,461 days</span></div>
+    <div class="rows">
+      <div class="row"><span><span class="pk">PK</span><span class="col">date_key</span>
+        </span><span class="typ">INT (YYYYMMDD)</span></div>
+      <div class="row"><span><span class="uq">UQ</span><span class="col">full_date</span>
+        </span><span class="typ">2024 – 2027</span></div>
+      <div class="row"><span><span class="col">day_name, month_name, year</span></span>
+        <span class="typ">Calendar</span></div>
+      <div class="row"><span><span class="col">is_weekend, fiscal_quarter</span></span>
+        <span class="typ">Egypt Fiscal</span></div>
+    </div>
+  </div>
+</body>
+</html>"""
+    with open(html_path, "w", encoding="utf-8") as fh:
+        fh.write(html_doc)
+
+    subprocess.run(
+        [
+            "/usr/bin/google-chrome-stable",
+            "--headless=new",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            "--window-size=1400,540",
+            "--force-device-scale-factor=2",
+            f"--screenshot={out_path}",
+            f"file://{html_path}",
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return out_path
+
+
+# ---------------------------------------------------------------------------
+# Shape & Rich-Text Primitives (Large Readable Fonts + Inline Bold Color)
+# ---------------------------------------------------------------------------
 def _set_bg(slide, color: RGBColor) -> None:
     fill = slide.background.fill
     fill.solid()
@@ -93,6 +370,40 @@ def _add_rect(
     return shp
 
 
+def _append_rich_runs(
+    p,
+    markup: str,
+    font_size: float,
+    base_color: RGBColor,
+    base_bold: bool = False,
+) -> None:
+    """Parses {{color:highlighted text}} tokens into bold colored runs."""
+    pos = 0
+    for match in TOKEN_RE.finditer(markup):
+        if match.start() > pos:
+            r = p.add_run()
+            r.text = markup[pos:match.start()]
+            r.font.name = FONT_FAMILY
+            r.font.size = Pt(font_size)
+            r.font.bold = base_bold
+            r.font.color.rgb = base_color
+        tok_color = COLOR_TOKENS.get(match.group(1), base_color)
+        r_hi = p.add_run()
+        r_hi.text = match.group(2)
+        r_hi.font.name = FONT_FAMILY
+        r_hi.font.size = Pt(font_size)
+        r_hi.font.bold = True
+        r_hi.font.color.rgb = tok_color
+        pos = match.end()
+    if pos < len(markup):
+        r_tail = p.add_run()
+        r_tail.text = markup[pos:]
+        r_tail.font.name = FONT_FAMILY
+        r_tail.font.size = Pt(font_size)
+        r_tail.font.bold = base_bold
+        r_tail.font.color.rgb = base_color
+
+
 def _add_textbox(
     slide,
     left: float,
@@ -100,7 +411,7 @@ def _add_textbox(
     width: float,
     height: float,
     text: str,
-    font_size: int = 14,
+    font_size: float = 15,
     bold: bool = False,
     color: RGBColor = SLATE_800,
     align: PP_ALIGN = PP_ALIGN.LEFT,
@@ -111,19 +422,23 @@ def _add_textbox(
     tf = tb.text_frame
     tf.word_wrap = True
     tf.vertical_anchor = valign
-    tf.margin_left = Inches(0.05)
-    tf.margin_right = Inches(0.05)
+    tf.margin_left = Inches(0.06)
+    tf.margin_right = Inches(0.06)
     tf.margin_top = Inches(0.03)
     tf.margin_bottom = Inches(0.03)
     for idx, line in enumerate(text.split("\n")):
         p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
         p.alignment = align
-        run = p.add_run()
-        run.text = line
-        run.font.name = font_name
-        run.font.size = Pt(font_size)
-        run.font.bold = bold
-        run.font.color.rgb = color
+        p.line_spacing = 1.18
+        if "{{" in line:
+            _append_rich_runs(p, line, font_size, color, base_bold=bold)
+        else:
+            run = p.add_run()
+            run.text = line
+            run.font.name = font_name
+            run.font.size = Pt(font_size)
+            run.font.bold = bold
+            run.font.color.rgb = color
     return tb
 
 
@@ -134,10 +449,10 @@ def _add_bullets(
     width: float,
     height: float,
     items: List[Tuple[str, str]],
-    font_size: int = 13,
+    font_size: float = 14.5,
     title_color: RGBColor = NAVY,
     body_color: RGBColor = SLATE_700,
-    space_after: int = 8,
+    space_after: int = 10,
 ):
     tb = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
     tf = tb.text_frame
@@ -149,7 +464,7 @@ def _add_bullets(
     for idx, (lead, body) in enumerate(items):
         p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
         p.space_after = Pt(space_after)
-        p.line_spacing = 1.18
+        p.line_spacing = 1.2
         if lead:
             r1 = p.add_run()
             r1.text = f"{lead} "
@@ -157,12 +472,7 @@ def _add_bullets(
             r1.font.size = Pt(font_size)
             r1.font.bold = True
             r1.font.color.rgb = title_color
-        r2 = p.add_run()
-        r2.text = body
-        r2.font.name = FONT_FAMILY
-        r2.font.size = Pt(font_size)
-        r2.font.bold = False
-        r2.font.color.rgb = body_color
+        _append_rich_runs(p, body, font_size, body_color, base_bold=False)
     return tb
 
 
@@ -196,56 +506,52 @@ def _add_header(
     kicker: str,
     title: str,
     slide_num: int,
-    total_slides: int = 15,
     dark: bool = False,
 ) -> List:
-    shapes = []
     if dark:
         _set_bg(slide, NAVY_DARK)
-        bar = _add_rect(slide, 0, 0, 13.333, 0.08, fill_color=SKY)
+        _add_rect(slide, 0, 0, 13.333, 0.08, fill_color=SKY)
         k_shp = _add_textbox(
-            slide, 0.65, 0.28, 8.0, 0.3, kicker.upper(), font_size=10, bold=True, color=SKY
+            slide, 0.65, 0.24, 9.0, 0.3, kicker.upper(), font_size=11, bold=True, color=SKY
         )
         t_shp = _add_textbox(
-            slide, 0.65, 0.52, 11.5, 0.55, title, font_size=24, bold=True, color=WHITE
+            slide, 0.65, 0.50, 12.0, 0.55, title, font_size=25, bold=True, color=WHITE
         )
-        rule = _add_rect(slide, 0.65, 1.12, 12.03, 0.02, fill_color=SLATE_700)
-        ftr = _add_textbox(
+        _add_rect(slide, 0.65, 1.12, 12.03, 0.02, fill_color=SLATE_700)
+        _add_textbox(
             slide,
             0.65,
-            7.08,
+            7.10,
             12.03,
-            0.3,
-            f"MCIT • DEPI • EYouth  |  Data Engineering Capstone   •   "
-            f"{slide_num} / {total_slides}",
-            font_size=9,
+            0.28,
+            f"DEPI Capstone  •  Bola Gehad & Mohammed Ali   |   {slide_num} / {TOTAL_SLIDES}",
+            font_size=10,
             bold=False,
             color=SLATE_500,
             align=PP_ALIGN.RIGHT,
         )
     else:
         _set_bg(slide, LIGHT_BG)
-        bar = _add_rect(slide, 0, 0, 13.333, 0.08, fill_color=NAVY)
+        _add_rect(slide, 0, 0, 13.333, 0.08, fill_color=NAVY)
         k_shp = _add_textbox(
-            slide, 0.65, 0.25, 8.0, 0.28, kicker.upper(), font_size=10, bold=True, color=BLUE
+            slide, 0.65, 0.24, 9.0, 0.3, kicker.upper(), font_size=11, bold=True, color=BLUE
         )
         t_shp = _add_textbox(
-            slide, 0.65, 0.48, 11.5, 0.52, title, font_size=24, bold=True, color=NAVY
+            slide, 0.65, 0.50, 12.0, 0.55, title, font_size=25, bold=True, color=NAVY
         )
-        rule = _add_rect(slide, 0.65, 1.06, 12.03, 0.025, fill_color=SLATE_200)
-        ftr = _add_textbox(
+        _add_rect(slide, 0.65, 1.10, 12.03, 0.025, fill_color=SLATE_200)
+        _add_textbox(
             slide,
             0.65,
             7.10,
             12.03,
             0.28,
-            f"E-Commerce Data Integration & Analytics Pipeline   |   {slide_num} / {total_slides}",
-            font_size=9,
+            f"E-Commerce Data Integration & Analytics Pipeline   |   {slide_num} / {TOTAL_SLIDES}",
+            font_size=10,
             bold=False,
             color=SLATE_500,
             align=PP_ALIGN.RIGHT,
         )
-    shapes.extend([bar, k_shp, t_shp, rule, ftr])
     return [k_shp, t_shp]
 
 
@@ -263,8 +569,9 @@ def _add_card(
     title: str,
     body_items: List[Tuple[str, str]],
     bg_color: RGBColor = WHITE,
-    title_size: int = 14,
-    body_size: int = 11,
+    title_size: float = 17,
+    body_size: float = 14.5,
+    space_after: int = 9,
 ) -> List:
     card = _add_rect(
         slide,
@@ -274,16 +581,16 @@ def _add_card(
         height,
         fill_color=bg_color,
         line_color=SLATE_200,
-        line_width_pt=1.0,
+        line_width_pt=1.2,
         rounded=True,
     )
-    accent = _add_rect(slide, left, top + 0.08, 0.07, height - 0.16, fill_color=accent_color)
+    accent = _add_rect(slide, left, top + 0.10, 0.09, height - 0.20, fill_color=accent_color)
     t_shp = _add_textbox(
         slide,
-        left + 0.18,
-        top + 0.12,
-        width - 0.28,
-        0.34,
+        left + 0.22,
+        top + 0.14,
+        width - 0.34,
+        0.40,
         title,
         font_size=title_size,
         bold=True,
@@ -291,15 +598,15 @@ def _add_card(
     )
     b_shp = _add_bullets(
         slide,
-        left + 0.18,
-        top + 0.48,
-        width - 0.28,
-        height - 0.56,
+        left + 0.22,
+        top + 0.58,
+        width - 0.34,
+        height - 0.68,
         body_items,
         font_size=body_size,
         title_color=accent_color,
         body_color=SLATE_700,
-        space_after=5,
+        space_after=space_after,
     )
     return [card, accent, t_shp, b_shp]
 
@@ -331,10 +638,9 @@ TRANSITION_MAP: Dict[str, str] = {
 def apply_transition(slide, kind: str = "fade") -> None:
     """Inserts a native ECMA-376 <p:transition> element in valid schema order."""
     sld = slide._element
-    for tag in ("transition",):
-        existing = sld.find(f"{{{P_NS}}}{tag}")
-        if existing is not None:
-            sld.remove(existing)
+    existing = sld.find(f"{{{P_NS}}}transition")
+    if existing is not None:
+        sld.remove(existing)
     trans_el = etree.fromstring(TRANSITION_MAP.get(kind, TRANSITION_MAP["fade"]))
     timing = sld.find(f"{{{P_NS}}}timing")
     ext_lst = sld.find(f"{{{P_NS}}}extLst")
@@ -431,19 +737,13 @@ def apply_animations(
     slide,
     beats: List[Tuple[str, List[Tuple[object, str, int, int]]]],
 ) -> None:
-    """
-    Injects staggered PowerPoint entrance animations into slide._element.
-
-    beats: List of (trigger_mode, items)
-      - trigger_mode: 'auto' (runs immediately on slide entry) or 'click' (starts on click)
-      - items: List of (shape_or_list, style, delay_ms_within_beat, dur_ms)
-    """
+    """Injects staggered PowerPoint entrance animations into slide._element."""
     sld = slide._element
     existing = sld.find(f"{{{P_NS}}}timing")
     if existing is not None:
         sld.remove(existing)
 
-    counter = [2]  # 1=tmRoot, 2=mainSeq
+    counter = [2]
     seq_children: List[str] = []
     bld_spids: List[int] = []
     seen_spids = set()
@@ -462,8 +762,7 @@ def apply_animations(
         beat_pars: List[str] = []
         first_in_beat = True
         for target, style, delay_ms, dur_ms in items:
-            targets = _flatten(target)
-            for shp in targets:
+            for shp in _flatten(target):
                 spid = int(shp.shape_id)
                 if spid not in seen_spids:
                     seen_spids.add(spid)
@@ -525,60 +824,49 @@ def apply_animations(
 
 
 # ---------------------------------------------------------------------------
-# Slide Builders (15 Executive Defense Slides)
+# Slide Builders (11 Storytelling Slides)
 # ---------------------------------------------------------------------------
 def build_presentation() -> str:
+    assets = _prepare_assets()
     prs = Presentation()
     prs.slide_width = SLIDE_W
     prs.slide_height = SLIDE_H
     blank_layout = prs.slide_layouts[6]
 
     depi_logo = os.path.join(LOGOS_DIR, "depi_logo.png")
-    eyouth_logo = "/tmp/eyouth_logo_hi.png"
+    eyouth_logo = assets["eyouth_hi"]
     mcit_logo = os.path.join(LOGOS_DIR, "mcit_logo.png")
 
     # =========================================================================
-    # SLIDE 1: Official Cover Slide
+    # SLIDE 1: Clean Official Cover Slide (Team + Mentor & Supervisor)
     # =========================================================================
     s1 = prs.slides.add_slide(blank_layout)
     _set_bg(s1, NAVY_DARK)
-    logo_banner = _add_rect(s1, 0, 0, 13.333, 1.38, fill_color=WHITE)
-    accent_strip = _add_rect(s1, 0, 1.38, 13.333, 0.07, fill_color=AMBER_BRIGHT)
-    l_depi = _add_picture_fit(s1, depi_logo, 0.65, 0.14, 1.8, 1.1)
-    l_eyouth = _add_picture_fit(s1, eyouth_logo, 5.45, 0.28, 2.4, 0.8)
-    l_mcit = _add_picture_fit(s1, mcit_logo, 10.35, 0.18, 2.3, 1.0)
+    logo_banner = _add_rect(s1, 0, 0, 13.333, 1.32, fill_color=WHITE)
+    accent_strip = _add_rect(s1, 0, 1.32, 13.333, 0.07, fill_color=AMBER_BRIGHT)
+    l_depi = _add_picture_fit(s1, depi_logo, 0.70, 0.14, 1.85, 1.04)
+    l_eyouth = _add_picture_fit(s1, eyouth_logo, 5.46, 0.24, 2.40, 0.82)
+    l_mcit = _add_picture_fit(s1, mcit_logo, 10.30, 0.16, 2.35, 0.98)
 
     kicker_1 = _add_textbox(
         s1,
         0.9,
-        1.85,
+        1.78,
         11.5,
-        0.35,
-        "MINISTRY OF COMMUNICATIONS & INFORMATION TECHNOLOGY  •  DEPI  •  EYOUTH",
-        font_size=11,
+        0.38,
+        "DIGITAL EGYPT PIONEERS INITIATIVE (DEPI)  •  DATA ENGINEERING CAPSTONE",
+        font_size=13,
         bold=True,
         color=SKY,
         align=PP_ALIGN.CENTER,
     )
-    ar_sub = _add_textbox(
-        s1,
-        0.9,
-        2.18,
-        11.5,
-        0.42,
-        "وزارة الاتصالات وتكنولوجيا المعلومات – مبادرة رواد مصر الرقمية  |  مسار هندسة البيانات",
-        font_size=14,
-        bold=True,
-        color=AMBER_BRIGHT,
-        align=PP_ALIGN.CENTER,
-    )
     title_1 = _add_textbox(
         s1,
-        0.85,
-        2.82,
-        11.6,
-        1.25,
-        "E-Commerce Data Integration & Analytics Pipeline",
+        0.9,
+        2.32,
+        11.5,
+        1.55,
+        "E-Commerce Data Integration\n& Analytics Pipeline",
         font_size=40,
         bold=True,
         color=WHITE,
@@ -586,61 +874,65 @@ def build_presentation() -> str:
     )
     sub_1 = _add_textbox(
         s1,
-        1.2,
-        4.05,
-        10.9,
-        0.65,
-        "Medallion Architecture (Bronze → Silver → Gold), Ralph Kimball Star Schema, "
-        "Automated Pydantic Quality Gates, Apache Airflow 2.9 & Interactive Streamlit BI",
-        font_size=16,
+        1.4,
+        3.98,
+        10.5,
+        0.48,
+        "Automated Medallion Data Platform from Raw Multi-Source Feeds to Live BI",
+        font_size=17,
         bold=False,
         color=SLATE_200,
         align=PP_ALIGN.CENTER,
     )
-    rule_1 = _add_rect(s1, 4.4, 4.82, 4.53, 0.04, fill_color=EMERALD_BRIGHT)
+    rule_1 = _add_rect(s1, 4.66, 4.62, 4.0, 0.05, fill_color=EMERALD_BRIGHT)
 
-    badge_1 = _add_rect(
-        s1,
-        1.5,
-        5.18,
-        10.33,
-        1.45,
-        fill_color=NAVY,
-        line_color=BLUE,
-        line_width_pt=1.2,
+    # Clean, well-spaced attribution cards (no overlap, zero clutter)
+    team_card = _add_rect(
+        s1, 1.25, 5.02, 5.20, 1.80, fill_color=NAVY, line_color=BLUE, line_width_pt=1.5,
         rounded=True,
     )
-    meta_l = _add_textbox(
+    team_hdr = _add_textbox(
+        s1, 1.55, 5.18, 4.60, 0.36, "TEAM MEMBERS", font_size=12, bold=True, color=AMBER_BRIGHT
+    )
+    team_names = _add_textbox(
         s1,
-        1.75,
-        5.28,
-        5.55,
-        1.25,
-        (
-            "Team: 1. Bola Gehad Sarofim  |  2. Mohammed Ali Abubaker\n"
-            "Track: Data Engineering Capstone (DEPI 2026)\n"
-            "GitHub: github.com/BolaGehad/Depi-Graduation-Project"
-        ),
-        font_size=12,
-        bold=False,
+        1.55,
+        5.58,
+        4.60,
+        1.05,
+        "1.  Bola Gehad Sarofim\n2.  Mohammed Ali Abubaker",
+        font_size=18,
+        bold=True,
         color=WHITE,
     )
-    meta_r = _add_textbox(
-        s1,
-        7.35,
-        5.28,
-        4.25,
-        1.25,
-        (
-            "Stack: Python 3.11 • PostgreSQL 16 • Airflow 2.9.2 • Docker\n"
-            "Verified: 62/62 CI Tests Passing • 94% ETL Coverage\n"
-            "Delivery: December 2026  |  Defense Ready"
-        ),
-        font_size=13,
-        bold=False,
-        color=EMERALD_BRIGHT,
-        align=PP_ALIGN.RIGHT,
+
+    mentor_card = _add_rect(
+        s1, 6.88, 5.02, 5.20, 1.80, fill_color=NAVY, line_color=EMERALD_BRIGHT,
+        line_width_pt=1.5, rounded=True,
     )
+    mentor_hdr = _add_textbox(
+        s1,
+        7.18,
+        5.18,
+        4.60,
+        0.36,
+        "MENTOR & SUPERVISOR",
+        font_size=12,
+        bold=True,
+        color=EMERALD_BRIGHT,
+    )
+    mentor_name = _add_textbox(
+        s1,
+        7.18,
+        5.58,
+        4.60,
+        1.05,
+        "Atta Mohammed\n{{sky:DEPI Data Engineering Track  •  Dec 2026}}",
+        font_size=18,
+        bold=True,
+        color=WHITE,
+    )
+
     apply_transition(s1, "fade")
     apply_animations(
         s1,
@@ -649,147 +941,66 @@ def build_presentation() -> str:
                 "auto",
                 [
                     ([logo_banner, accent_strip, l_depi, l_eyouth, l_mcit], "wipe_down", 50, 450),
-                    ([kicker_1, ar_sub], "fade", 250, 400),
-                    (title_1, "float_up", 450, 500),
-                    (sub_1, "fade", 680, 450),
-                    (rule_1, "wipe_right", 850, 400),
-                    ([badge_1, meta_l, meta_r], "float_up", 1000, 450),
+                    (kicker_1, "fade", 240, 380),
+                    (title_1, "float_up", 420, 480),
+                    (sub_1, "fade", 650, 400),
+                    (rule_1, "wipe_right", 820, 380),
+                    ([team_card, team_hdr, team_names], "fly_left", 960, 450),
+                    ([mentor_card, mentor_hdr, mentor_name], "fly_right", 1040, 450),
                 ],
-            ),
+            )
         ],
     )
     _set_notes(
         s1,
         (
-            "Welcome committee members and mentors to our DEPI Data Engineering Capstone Defense. "
-            "We present the E-Commerce Data Integration & Analytics Pipeline: a containerized "
-            "Medallion data platform"
-            "orchestrated with Apache Airflow 2.9.2, PostgreSQL 16 Kimball Star Schema, "
-            "Pydantic Quality Gates, and a live Streamlit BI portal."
+            "Welcome to our DEPI Data Engineering Capstone defense. I am Bola Gehad Sarofim, "
+            "presenting with my teammate Mohammed Ali Abubaker, supervised by our mentor "
+            "Atta Mohammed. Today we show how we built an automated E-Commerce pipeline."
         ),
     )
 
     # =========================================================================
-    # SLIDE 2: Business Problem & Operational Pain Points
+    # SLIDE 2: Presentation Outline (Story Roadmap)
     # =========================================================================
     s2 = prs.slides.add_slide(blank_layout)
     h2 = _add_header(
-        s2, "01 • Problem Statement", "Fragmented E-Commerce Data & Operational Latency", 2
+        s2, "Presentation Outline", "Our Journey: From Broken Silos to Trusted Insights", 2
     )
 
-    p_cards = [
-        _add_card(
-            s2,
-            0.65,
-            1.35,
-            3.8,
-            2.55,
-            BLUE,
-            "1. Multi-Source Data Silos",
-            [
-                (
-                    "Three Unlinked Channels:",
-                    "Catalog APIs, competitor web pages, and bulk customer/order CSV exports "
-                    "operate independently.",
-                ),
-                (
-                    "Manual Reconciliation:",
-                    "Analysts relied on ad-hoc spreadsheets before answering basic margin "
-                    "questions.",
-                ),
-            ],
-        ),
-        _add_card(
-            s2,
-            4.75,
-            1.35,
-            3.8,
-            2.55,
-            RED,
-            "2. Corrupted Raw Inputs (2%–5%)",
-            [
-                (
-                    "Dirty Operational Feeds:",
-                    "Negative prices, zero/negative quantities, invalid dates, and null keys "
-                    "enter raw exports.",
-                ),
-                (
-                    "Bilingual Variance:",
-                    "Mixed Arabic/English text and Eastern numerals break naive joins.",
-                ),
-            ],
-        ),
-        _add_card(
-            s2,
-            0.65,
-            4.2,
-            3.8,
-            2.55,
-            AMBER,
-            "3. 72+ Hour Reporting Latency",
-            [
-                (
-                    "Slow Decision Loops:",
-                    "Executive revenue, GMV, and stockouts arrived days too late for commercial "
-                    "action.",
-                ),
-                (
-                    "No Incremental Guarantees:",
-                    "Re-running failed scripts caused duplicate revenue inflation.",
-                ),
-            ],
-        ),
-        _add_card(
-            s2,
-            4.75,
-            4.2,
-            3.8,
-            2.55,
-            TEAL,
-            "4. Zero Observability & PII Risk",
-            [
-                (
-                    "Silent Failures:",
-                    "Bad rows either crashed batch jobs or silently poisoned downstream KPIs.",
-                ),
-                (
-                    "Privacy Exposure:",
-                    "Raw customer emails and phone numbers lacked masking before analytics.",
-                ),
-            ],
-        ),
+    outline_items = [
+        ("01", BLUE, "The Hook & Problem",
+         "Why {{red:72-hour delays}} & {{red:5% dirty data}} blind decision-makers."),
+        ("02", TEAL, "Medallion Blueprint",
+         "Unifying APIs, web & CSVs across {{blue:Bronze}}, {{amber:Silver}} & {{emerald:Gold}}."),
+        ("03", AMBER, "Quality Gate & DLQ",
+         "Catching {{amber:100% of bad records}} safely with zero data loss."),
+        ("04", NAVY, "Kimball Star Schema",
+         "Query-ready {{navy:PostgreSQL 16}} warehouse built for instant KPIs."),
+        ("05", EMERALD, "Airflow, Docker & BI",
+         "Reproducible {{emerald:7/7 task automation}} & live 4-screen portal."),
+        ("06", RED, "Key Findings & Q&A",
+         "Verified numbers: {{emerald:97.44% pass rate}}, {{blue:62/62 CI tests}}, & demo."),
     ]
+    out_cards = []
+    for idx, (num, clr, ttl, desc) in enumerate(outline_items):
+        col = idx % 3
+        row = idx // 3
+        x = 0.65 + col * 4.10
+        y = 1.48 + row * 2.65
+        box = _add_rect(s2, x, y, 3.83, 2.30, fill_color=WHITE, line_color=clr,
+                        line_width_pt=1.5, rounded=True)
+        badge = _add_rect(s2, x + 0.22, y + 0.22, 0.72, 0.56, fill_color=clr, rounded=True)
+        n_txt = _add_textbox(
+            s2, x + 0.22, y + 0.25, 0.72, 0.50, num, font_size=20, bold=True, color=WHITE,
+            align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
+        )
+        t_txt = _add_textbox(s2, x + 1.08, y + 0.25, 2.55, 0.48, ttl, font_size=18, bold=True,
+                             color=NAVY, valign=MSO_ANCHOR.MIDDLE)
+        d_txt = _add_textbox(s2, x + 0.22, y + 0.98, 3.40, 1.10, desc, font_size=15, bold=False,
+                             color=SLATE_700)
+        out_cards.append([box, badge, n_txt, t_txt, d_txt])
 
-    impact_panel = _add_rect(
-        s2, 8.85, 1.35, 3.83, 5.4, fill_color=NAVY, line_color=BLUE, line_width_pt=1.2, rounded=True
-    )
-    imp_hdr = _add_textbox(
-        s2, 9.1, 1.55, 3.35, 0.45, "OUR ARCHITECTURAL SHIFT", font_size=14, bold=True, color=SKY
-    )
-    imp_items = _add_bullets(
-        s2,
-        9.1,
-        2.15,
-        3.35,
-        4.3,
-        [
-            ("Before:", "72h manual Excel joins, silent failures, duplicate rows, unmasked PII."),
-            (
-                "After:",
-                "Automated Airflow Medallion pipeline running in < 3 minutes on verified sample.",
-            ),
-            (
-                "Quality:",
-                "Strict Pydantic contracts divert every invalid row to Silver DLQ with error "
-                "codes.",
-            ),
-            ("Trust:", "Idempotent Star Schema + live SQL verification & SLA audit logging."),
-        ],
-        font_size=12.5,
-        title_color=EMERALD_BRIGHT,
-        body_color=SLATE_200,
-        space_after=14,
-    )
     apply_transition(s2, "push_left")
     apply_animations(
         s2,
@@ -797,162 +1008,128 @@ def build_presentation() -> str:
             (
                 "auto",
                 [
-                    (h2, "fade", 0, 300),
-                    (p_cards[0], "float_up", 150, 400),
-                    (p_cards[1], "float_up", 300, 400),
-                    (p_cards[2], "float_up", 450, 400),
-                    (p_cards[3], "float_up", 600, 400),
+                    (h2, "fade", 0, 280),
+                    (out_cards[0], "float_up", 120, 360),
+                    (out_cards[1], "float_up", 240, 360),
+                    (out_cards[2], "float_up", 360, 360),
+                    (out_cards[3], "float_up", 480, 360),
+                    (out_cards[4], "float_up", 600, 360),
+                    (out_cards[5], "float_up", 720, 360),
                 ],
-            ),
-            (
-                "click",
-                [
-                    ([impact_panel, imp_hdr, imp_items], "fly_right", 0, 450),
-                ],
-            ),
+            )
         ],
     )
     _set_notes(
         s2,
         (
-            "Let us begin with the business problem. Modern retail platforms ingest data from "
-            "APIs, competitor sites, and CSV exports."
-            "About 2% to 5% of raw records contain defects like negative prices or broken "
-            "dates, while traditional reporting took over 72 hours."
-            "[Click] Our platform replaces manual silos with an automated Medallion pipeline "
-            "that isolates bad records safely and serves clean analytics in minutes."
+            "Here is our roadmap in 6 clear chapters: we open with the real business hook, "
+            "design the Medallion blueprint, enforce zero-loss quality in Silver, model the "
+            "Kimball Star Schema, prove live Airflow + Docker + BI execution, and finish with "
+            "our key findings and live Q&A."
         ),
     )
 
     # =========================================================================
-    # SLIDE 3: Engineering Objectives & Verified SLA Metrics
+    # SLIDE 3: Strong Hook & Business Problem
     # =========================================================================
     s3 = prs.slides.add_slide(blank_layout)
     h3 = _add_header(
-        s3, "02 • SMART Objectives", "Measurable Engineering Targets — Exceeded & Verified", 3
+        s3, "01 • The Hook & Problem Statement",
+        "Why E-Commerce Decisions Break When Data Waits 72 Hours", 3
     )
 
-    kpi_specs = [
-        (0.65, BLUE, "< 3 min", "End-to-End Runtime", "Target SLA < 10 min\n(down from 72+ hours)"),
-        (
-            3.75,
-            EMERALD,
-            "97.44%",
-            "Verified Quality Pass",
-            "Target SLA >= 95.0%\n(90% hard circuit breaker)",
-        ),
-        (
-            6.85,
-            TEAL,
-            "62 / 62",
-            "Automated CI Tests",
-            "90% full src/ coverage\n(94% core ETL coverage)",
-        ),
-        (
-            9.95,
-            AMBER,
-            "0.00%",
-            "Duplicates & Errors",
-            "0 orphans, 0 VAT errors\nIdempotent UPSERTs",
-        ),
-    ]
-    kpi_groups = []
-    for x, clr, val, lbl, sub in kpi_specs:
-        box = _add_rect(
-            s3, x, 1.35, 2.73, 2.35, fill_color=WHITE, line_color=SLATE_200, rounded=True
-        )
-        top_b = _add_rect(s3, x, 1.35, 2.73, 0.10, fill_color=clr)
-        v_shp = _add_textbox(
-            s3,
-            x + 0.15,
-            1.65,
-            2.43,
-            0.72,
-            val,
-            font_size=34,
-            bold=True,
-            color=clr,
-            align=PP_ALIGN.CENTER,
-        )
-        l_shp = _add_textbox(
-            s3,
-            x + 0.15,
-            2.42,
-            2.43,
-            0.35,
-            lbl,
-            font_size=13,
-            bold=True,
-            color=NAVY,
-            align=PP_ALIGN.CENTER,
-        )
-        s_shp = _add_textbox(
-            s3,
-            x + 0.15,
-            2.82,
-            2.43,
-            0.72,
-            sub,
-            font_size=10.5,
-            bold=False,
-            color=SLATE_500,
-            align=PP_ALIGN.CENTER,
-        )
-        kpi_groups.append([box, top_b, v_shp, l_shp, s_shp])
+    hook_box = _add_rect(
+        s3, 0.65, 1.32, 12.03, 1.48, fill_color=NAVY_DARK, line_color=AMBER_BRIGHT,
+        line_width_pt=2.0, rounded=True,
+    )
+    hook_txt = _add_textbox(
+        s3,
+        0.95,
+        1.44,
+        11.43,
+        1.24,
+        'What happens when executives set daily prices using '
+        '{{gold:72-hour-old spreadsheets}}\nwhile {{coral:2% to 5% of incoming orders}} '
+        'hide negative prices, corrupt dates, and unmasked customer PII?',
+        font_size=19,
+        bold=False,
+        color=WHITE,
+        align=PP_ALIGN.CENTER,
+        valign=MSO_ANCHOR.MIDDLE,
+    )
 
-    pillar_cards = [
+    prob_cards = [
         _add_card(
             s3,
             0.65,
-            4.05,
-            5.85,
-            2.65,
-            NAVY,
-            "Data Engineering & Governance Objectives",
+            3.08,
+            3.82,
+            2.92,
+            BLUE,
+            "1. Unlinked Data Silos",
             [
-                (
-                    "Multi-Source Automation:",
-                    "Unified API, BeautifulSoup scraper, and chunked CSV ingestion under "
-                    "Airflow 2.9.",
-                ),
-                (
-                    "Audit & Quarantine:",
-                    "100% of malformed rows captured with raw JSONB & reason code in Silver DLQ.",
-                ),
-                (
-                    "Privacy First:",
-                    "Automated PII masking (email/phone) and Eastern numeral normalization "
-                    "before Gold.",
-                ),
+                ("Three Feeds:", "{{blue:Catalog APIs}}, competitor {{blue:web pages}}, and "
+                 "{{blue:CSV exports}} sit isolated."),
+                ("Manual Merges:", "Teams burn days fixing Excel joins before seeing margins."),
             ],
-            body_size=11.5,
+            title_size=17.5,
+            body_size=14.5,
+            space_after=12,
         ),
         _add_card(
             s3,
-            6.83,
-            4.05,
-            5.85,
-            2.65,
-            EMERALD,
-            "Dimensional Analytics & DevOps Objectives",
+            4.75,
+            3.08,
+            3.82,
+            2.92,
+            RED,
+            "2. Corrupted Raw Inputs",
             [
-                (
-                    "Kimball Star Schema:",
-                    "Conformed dim_customer, dim_product, dim_date & fact_sales in PostgreSQL 16.",
-                ),
-                (
-                    "Interactive BI Portal:",
-                    "4-screen dark-theme Streamlit & Plotly portal connected live to Gold SQL "
-                    "views.",
-                ),
-                (
-                    "Zero-Drift CI/CD:",
-                    "Reproducible Docker Compose stack + GitHub Actions running live Postgres CI.",
-                ),
+                ("Silent Poison:", "{{red:Negative prices}}, invalid dates, and {{red:Eastern "
+                 "Arabic digits}} crash naive joins."),
+                ("Privacy Exposure:", "Raw customer {{red:emails & phones}} lack masking."),
             ],
-            body_size=11.5,
+            title_size=17.5,
+            body_size=14.5,
+            space_after=12,
+        ),
+        _add_card(
+            s3,
+            8.85,
+            3.08,
+            3.83,
+            2.92,
+            AMBER,
+            "3. Slow & Duplicate Loads",
+            [
+                ("Blind Delays:", "{{amber:72+ hour latency}} hides stockouts and margin leaks."),
+                ("No Idempotency:", "Re-running failed scripts {{amber:double-counts revenue}}."),
+            ],
+            title_size=17.5,
+            body_size=14.5,
+            space_after=12,
         ),
     ]
+
+    bridge_bar = _add_rect(
+        s3, 0.65, 6.22, 12.03, 0.66, fill_color=BLUE_TINT, line_color=BLUE,
+        line_width_pt=1.5, rounded=True,
+    )
+    bridge_txt = _add_textbox(
+        s3,
+        0.9,
+        6.28,
+        11.53,
+        0.54,
+        "{{navy:Story Question  →}}  How do we replace manual 72-hour chaos with "
+        "{{emerald:trusted insights in under 3 minutes}}?",
+        font_size=16,
+        bold=False,
+        color=SLATE_800,
+        align=PP_ALIGN.CENTER,
+        valign=MSO_ANCHOR.MIDDLE,
+    )
+
     apply_transition(s3, "wipe_right")
     apply_animations(
         s3,
@@ -960,18 +1137,17 @@ def build_presentation() -> str:
             (
                 "auto",
                 [
-                    (h3, "fade", 0, 300),
-                    (kpi_groups[0], "float_up", 150, 400),
-                    (kpi_groups[1], "float_up", 320, 400),
-                    (kpi_groups[2], "float_up", 490, 400),
-                    (kpi_groups[3], "float_up", 660, 400),
+                    (h3, "fade", 0, 280),
+                    ([hook_box, hook_txt], "box_out", 150, 460),
                 ],
             ),
             (
                 "click",
                 [
-                    (pillar_cards[0], "fly_left", 0, 420),
-                    (pillar_cards[1], "fly_right", 180, 420),
+                    (prob_cards[0], "float_up", 0, 380),
+                    (prob_cards[1], "float_up", 180, 380),
+                    (prob_cards[2], "float_up", 360, 380),
+                    ([bridge_bar, bridge_txt], "wipe_right", 600, 420),
                 ],
             ),
         ],
@@ -979,93 +1155,84 @@ def build_presentation() -> str:
     _set_notes(
         s3,
         (
-            "Here are our quantitative engineering targets and verified results: "
-            "End-to-end demo runtime under 3 minutes vs 72 hours manually; 97.44% quality pass "
-            "rate;"
-            "62/62 automated tests passing in GitHub CI; and 0.00% duplicate or orphan records. "
-            "[Click] Every objective spans both rigorous data governance and reproducible DevOps."
+            "Ask yourself: what happens when a retail team prices products using 3-day-old "
+            "spreadsheets while up to 5% of orders are silently broken? [Click] Three silos "
+            "never talked, dirty Arabic/English inputs corrupted KPIs, and re-runs duplicated "
+            "revenue. Next: how we solved this in under 3 minutes."
         ),
     )
 
     # =========================================================================
-    # SLIDE 4: Medallion Architecture Blueprint + Animated Flow
+    # SLIDE 4: The Architectural Solution — Medallion Blueprint
     # =========================================================================
     s4 = prs.slides.add_slide(blank_layout)
     h4 = _add_header(
-        s4, "03 • System Architecture", "Medallion Architecture: Bronze → Silver → Gold → BI", 4
+        s4, "02 • System Blueprint",
+        "Medallion Architecture: From Raw Chaos to Trusted Analytics", 4
     )
 
-    tiers = [
-        (
-            BLUE,
-            "1. INGESTION TIER (src/extraction/)",
-            "FakeStore REST API • Books Web Scraper • Customers & Orders CSVs (10k chunks)",
-        ),
-        (
-            AMBER,
-            "2. BRONZE TIER (bronze.*)",
-            "Immutable raw landing tables + JSONB payloads tagged with _batch_id & _ingested_at",
-        ),
-        (
-            EMERALD,
-            "3. SILVER QUALITY GATE & DLQ (silver.*)",
-            "Pydantic Contract checks: valid rows cleansed; invalid rows isolated in "
-            "stg_quarantine_records",
-        ),
-        (
-            NAVY,
-            "4. GOLD STAR SCHEMA (gold.*)",
-            "dim_customer (250k) • dim_product (50) • dim_date (1,461) • fact_sales • "
-            "pipeline_execution_audit",
-        ),
-        (
-            TEAL,
-            "5. SERVING & BI TIER (sql/views/ + app.py)",
-            "4 analytical SQL views + interactive 4-screen Streamlit & Plotly dashboard",
-        ),
+    pillars = [
+        (BLUE, "1. BRONZE TIER", "Raw Landing",
+         [
+             ("3 Sources:", "{{blue:REST API}}, Web Scraper, {{blue:10k CSV chunks}}."),
+             ("Immutable:", "Stores exact {{blue:JSONB}} payloads."),
+             ("Lineage:", "Stamps {{blue:_batch_id}} on every row."),
+         ]),
+        (AMBER, "2. SILVER TIER", "Quality & Cleansing",
+         [
+             ("Contracts:", "{{amber:Pydantic}} checks every row."),
+             ("Sanitize:", "Bilingual text + {{amber:PII masking}}."),
+             ("Zero Loss:", "Bad rows go to {{red:Silver DLQ}}."),
+         ]),
+        (EMERALD, "3. GOLD TIER", "Kimball Star Schema",
+         [
+             ("Design:", "{{emerald:fact_sales}} + 3 dimensions."),
+             ("Engine:", "Tuned {{emerald:PostgreSQL 16}} B-Trees."),
+             ("Idempotent:", "{{emerald:UPSERT}} gives 0% duplicates."),
+         ]),
+        (NAVY, "4. SERVING & OPS", "Airflow + Live BI",
+         [
+             ("Views:", "{{blue:4 pre-computed SQL views}}."),
+             ("Portal:", "4-screen {{teal:Streamlit + Plotly}} UI."),
+             ("Autopilot:", "{{navy:Airflow 2.9.2}} in Docker."),
+         ]),
     ]
-    tier_shapes = []
-    for idx, (clr, hdr_t, desc_t) in enumerate(tiers):
-        y = 1.32 + idx * 1.12
-        box = _add_rect(
-            s4,
-            0.65,
-            y,
-            5.75,
-            0.92,
-            fill_color=WHITE,
-            line_color=clr,
-            line_width_pt=1.5,
-            rounded=True,
-        )
-        pill = _add_rect(s4, 0.65, y + 0.08, 0.10, 0.76, fill_color=clr)
-        t1 = _add_textbox(s4, 0.88, y + 0.06, 5.4, 0.3, hdr_t, font_size=12, bold=True, color=clr)
-        t2 = _add_textbox(
-            s4, 0.88, y + 0.36, 5.4, 0.5, desc_t, font_size=10.5, bold=False, color=SLATE_700
-        )
-        tier_shapes.append([box, pill, t1, t2])
-        if idx < len(tiers) - 1:
-            arr = _add_rect(s4, 3.45, y + 0.93, 0.14, 0.18, fill_color=SLATE_500)
-            tier_shapes[-1].append(arr)
+    pillar_groups = []
+    for idx, (clr, tag, sub, items) in enumerate(pillars):
+        x = 0.65 + idx * 3.09
+        card = _add_rect(s4, x, 1.38, 2.76, 4.48, fill_color=WHITE, line_color=clr,
+                         line_width_pt=1.8, rounded=True)
+        hdr_bg = _add_rect(s4, x, 1.38, 2.76, 0.92, fill_color=clr)
+        t_shp = _add_textbox(s4, x + 0.10, 1.44, 2.56, 0.42, tag, font_size=16.5, bold=True,
+                             color=WHITE, align=PP_ALIGN.CENTER)
+        s_shp = _add_textbox(s4, x + 0.10, 1.84, 2.56, 0.36, sub, font_size=13, bold=False,
+                             color=SLATE_100, align=PP_ALIGN.CENTER)
+        b_shp = _add_bullets(s4, x + 0.15, 2.48, 2.46, 3.25, items, font_size=14,
+                             title_color=clr, body_color=SLATE_700, space_after=14)
+        grp = [card, hdr_bg, t_shp, s_shp, b_shp]
+        if idx < 3:
+            arr = _add_textbox(s4, x + 2.75, 3.32, 0.35, 0.45, "➜", font_size=20, bold=True,
+                               color=SLATE_500, align=PP_ALIGN.CENTER)
+            grp.append(arr)
+        pillar_groups.append(grp)
 
-    diag_frame = _add_rect(
-        s4, 6.65, 1.32, 6.03, 5.42, fill_color=WHITE, line_color=SLATE_200, rounded=True
-    )
-    diag_4 = _add_picture_fit(
-        s4, os.path.join(DIAGRAMS_DIR, "high_level_architecture.png"), 6.78, 1.45, 5.77, 4.85
-    )
-    diag_cap = _add_textbox(
+    take_bar = _add_rect(s4, 0.65, 6.12, 12.03, 0.76, fill_color=NAVY, line_color=SKY,
+                         line_width_pt=1.4, rounded=True)
+    take_txt = _add_textbox(
         s4,
-        6.78,
-        6.35,
-        5.77,
-        0.32,
-        "Figure 3.1: Verified High-Level System & Medallion Architecture",
-        font_size=10,
-        bold=True,
-        color=SLATE_500,
+        0.9,
+        6.20,
+        11.53,
+        0.60,
+        "{{sky:Golden Rule:}} Bronze never mutates raw data  •  Silver never silently drops "
+        "errors  •  BI queries only clean Gold tables",
+        font_size=15,
+        bold=False,
+        color=WHITE,
         align=PP_ALIGN.CENTER,
+        valign=MSO_ANCHOR.MIDDLE,
     )
+
     apply_transition(s4, "cover_left")
     apply_animations(
         s4,
@@ -1073,130 +1240,117 @@ def build_presentation() -> str:
             (
                 "auto",
                 [
-                    (h4, "fade", 0, 300),
-                    (tier_shapes[0], "wipe_right", 120, 360),
-                    (tier_shapes[1], "wipe_right", 320, 360),
-                    (tier_shapes[2], "wipe_right", 520, 360),
-                    (tier_shapes[3], "wipe_right", 720, 360),
-                    (tier_shapes[4], "wipe_right", 920, 360),
+                    (h4, "fade", 0, 280),
+                    (pillar_groups[0], "wipe_right", 140, 380),
+                    (pillar_groups[1], "wipe_right", 360, 380),
+                    (pillar_groups[2], "wipe_right", 580, 380),
+                    (pillar_groups[3], "wipe_right", 800, 380),
+                    ([take_bar, take_txt], "float_up", 1040, 400),
                 ],
-            ),
-            (
-                "click",
-                [
-                    ([diag_frame, diag_4, diag_cap], "box_out", 0, 500),
-                ],
-            ),
+            )
         ],
     )
     _set_notes(
         s4,
         (
-            "Slide 4 shows the 5-tier Medallion Architecture. Data flows sequentially from our "
-            "3 sources into Bronze raw staging,"
-            "through the Silver Pydantic Quality Gate where defective records are quarantined, "
-            "into the Gold Kimball Star Schema,"
-            "and finally out to our SQL views and Streamlit dashboard. [Click] On the right is "
-            "our formal high-level architecture diagram."
+            "To answer that challenge, we built a clean 4-stage Medallion platform. Bronze lands "
+            "raw feeds untouched; Silver validates, masks PII, and isolates errors into a DLQ; "
+            "Gold serves a tuned Star Schema; and Airflow orchestrates everything in Docker. "
+            "Now let's walk through Stage 1 & 2 up close."
         ),
     )
 
     # =========================================================================
-    # SLIDE 5: Multi-Source Ingestion Engine
+    # SLIDE 5: Ingestion Resilience & Zero-Loss Silver Quality Gate
     # =========================================================================
     s5 = prs.slides.add_slide(blank_layout)
     h5 = _add_header(
-        s5,
-        "04 • Extraction Layer (src/extraction/)",
-        "Modular, Resilient & Memory-Bounded Ingestion",
-        5,
+        s5, "03 • Ingestion & Silver Quality Gate",
+        "Catching Corrupt Data Safely Before It Touches the Warehouse", 5
     )
 
-    ext_cards = [
-        _add_card(
-            s5,
-            0.65,
-            1.38,
-            3.85,
-            4.15,
-            BLUE,
-            "RestApiExtractor (REST API)",
-            [
-                ("Source:", "FakeStore Catalog API + offline JSON fixture fallback (50 items)."),
-                (
-                    "Retry Policy:",
-                    "HTTP 429 & timeout protection via jittered exponential backoff: 2^attempt "
-                    "+ U(0.1, 1.0).",
-                ),
-                ("Bronze Target:", "bronze.stg_api_products_raw (JSONB payload preservation)."),
-            ],
-            bg_color=WHITE,
-            title_size=15,
-            body_size=12,
-        ),
-        _add_card(
-            s5,
-            4.74,
-            1.38,
-            3.85,
-            4.15,
-            TEAL,
-            "WebScraperExtractor (Scraper)",
-            [
-                ("Source:", "books.toscrape.com parsed via BeautifulSoup4 + CSS selectors."),
-                (
-                    "Ethical Crawling:",
-                    "Polite 1.0s rate-limit delay, custom User-Agent, offline HTML fallback.",
-                ),
-                (
-                    "Bronze Target:",
-                    "bronze.stg_scraped_prices_raw for competitor margin benchmarking.",
-                ),
-            ],
-            bg_color=WHITE,
-            title_size=15,
-            body_size=12,
-        ),
-        _add_card(
-            s5,
-            8.83,
-            1.38,
-            3.85,
-            4.15,
-            EMERALD,
-            "CsvExtractor (Streaming Files)",
-            [
-                (
-                    "Datasets:",
-                    "250,000 customers + up to 5,000,000 generated orders locally (1,000-row "
-                    "fast verification set active in .env).",
-                ),
-                ("Chunked Generator:", "chunksize=10,000 prevents container OOM crashes."),
-                (
-                    "Bronze Target:",
-                    "bronze.stg_customer_orders_raw with multi-chunk batch retention.",
-                ),
-            ],
-            bg_color=WHITE,
-            title_size=15,
-            body_size=12,
-        ),
-    ]
-    oop_bar = _add_rect(s5, 0.65, 5.82, 12.03, 0.95, fill_color=NAVY, line_color=BLUE, rounded=True)
-    oop_txt = _add_textbox(
+    ext_card = _add_card(
         s5,
-        0.9,
-        5.95,
-        11.55,
-        0.7,
-        "BaseExtractor Abstract Interface: Enforces uniform extract() contract, injects "
-        "_batch_id & _ingested_at lineage stamps,"
-        "and logs structured runtime telemetry via _DynamicStdoutHandler.",
-        font_size=13,
-        bold=False,
+        0.65,
+        1.35,
+        4.60,
+        5.50,
+        BLUE,
+        "Multi-Source Extractors (OOP)",
+        [
+            ("REST API:", "{{blue:Jittered exponential backoff}} beats HTTP 429 + mock fallback."),
+            ("Web Scraper:", "{{teal:BeautifulSoup4}} + polite 1.0s delay benchmarks prices."),
+            ("Streaming CSV:", "{{emerald:10,000-row chunks}} prevent OOM — handles 250K users & "
+             "up to {{emerald:5M local orders}}."),
+            ("Privacy & Locale:", "Normalizes {{blue:Eastern Arabic digits}} & {{emerald:masks "
+             "emails/phones}} before Gold."),
+        ],
+        title_size=17.5,
+        body_size=14.5,
+        space_after=14,
+    )
+
+    gate_box = _add_rect(
+        s5, 5.55, 3.10, 2.25, 1.90, fill_color=NAVY, line_color=SKY, line_width_pt=2.0,
+        rounded=True,
+    )
+    gate_txt = _add_textbox(
+        s5,
+        5.65,
+        3.22,
+        2.05,
+        1.66,
+        "{{sky:Pydantic}}\n{{white:Quality Gate}}\n\n{{green:SLA Check}}\n(< 90% Aborts)",
+        font_size=15.5,
+        bold=True,
         color=WHITE,
+        align=PP_ALIGN.CENTER,
         valign=MSO_ANCHOR.MIDDLE,
     )
+    arr_mid = _add_textbox(s5, 5.23, 3.80, 0.35, 0.50, "➜", font_size=22, bold=True, color=BLUE,
+                           align=PP_ALIGN.CENTER)
+
+    pass_card = _add_card(
+        s5,
+        8.15,
+        1.35,
+        4.53,
+        2.55,
+        EMERALD,
+        "PASSED → GOLD (97.44% Verified)",
+        [
+            ("Clean Orders:", "{{emerald:963 verified lines}} advance with exact {{emerald:14% "
+             "Egyptian VAT}} math."),
+            ("SLA Status:", "Pass rate >= 95% logs {{emerald:SUCCESS}} in audit table."),
+        ],
+        bg_color=EMERALD_TINT,
+        title_size=16.5,
+        body_size=14.5,
+        space_after=10,
+    )
+    dlq_card = _add_card(
+        s5,
+        8.15,
+        4.15,
+        4.53,
+        2.70,
+        RED,
+        "FAILED → SILVER DLQ (6,429 Isolated)",
+        [
+            ("Zero Loss:", "6,392 customer + 37 order rows saved with raw JSONB in "
+             "{{red:stg_quarantine_records}}."),
+            ("Root Codes:", "{{red:ERR_SCHEMA_CONTRACT}}, NEGATIVE_PRICE, INVALID_DATE."),
+        ],
+        bg_color=RED_TINT,
+        title_size=16.5,
+        body_size=14.5,
+        space_after=10,
+    )
+    arr_up = _add_textbox(s5, 7.80, 2.40, 0.35, 0.45, "↗", font_size=22, bold=True,
+                          color=EMERALD, align=PP_ALIGN.CENTER)
+    arr_dn = _add_textbox(s5, 7.80, 5.15, 0.35, 0.45, "↘", font_size=22, bold=True, color=RED,
+                          align=PP_ALIGN.CENTER)
+
     apply_transition(s5, "push_left")
     apply_animations(
         s5,
@@ -1204,16 +1358,16 @@ def build_presentation() -> str:
             (
                 "auto",
                 [
-                    (h5, "fade", 0, 300),
-                    (ext_cards[0], "float_up", 180, 420),
-                    (ext_cards[1], "float_up", 380, 420),
-                    (ext_cards[2], "float_up", 580, 420),
+                    (h5, "fade", 0, 280),
+                    (ext_card, "fly_left", 150, 420),
+                    ([arr_mid, gate_box, gate_txt], "box_out", 450, 400),
                 ],
             ),
             (
                 "click",
                 [
-                    ([oop_bar, oop_txt], "wipe_right", 0, 450),
+                    ([arr_up, pass_card], "wipe_right", 0, 420),
+                    ([arr_dn, dlq_card], "wipe_right", 220, 420),
                 ],
             ),
         ],
@@ -1221,135 +1375,58 @@ def build_presentation() -> str:
     _set_notes(
         s5,
         (
-            "In src/extraction, all three extractors inherit from an abstract BaseExtractor. "
-            "RestApiExtractor handles HTTP 429 rate limits with jittered backoff; "
-            "WebScraperExtractor uses BeautifulSoup with polite delays;"
-            "and CsvExtractor uses a 10,000-row streaming chunk generator capable of handling "
-            "250,000 customers and 5M orders safely."
-            "[Click] Every extracted record receives _batch_id and _ingested_at timestamps for "
-            "full lineage."
+            "Every source passes through our OOP extractors into Pydantic boundary contracts. "
+            "CSV streaming reads 10,000 rows at a time cleanly. [Click] Valid rows (97.44%) move "
+            "into Gold with PII masked and 14% VAT computed, while 6,429 invalid rows are "
+            "quarantined safely into Silver DLQ—never crashing silently or losing data. Once "
+            "clean, how is that data modeled for instant BI?"
         ),
     )
 
     # =========================================================================
-    # SLIDE 6: Data Quality Gate & Dead-Letter Queue (Silver Tier)
+    # SLIDE 6: Kimball Star Schema — Enlarged High-DPI Widescreen ERD
     # =========================================================================
     s6 = prs.slides.add_slide(blank_layout)
     h6 = _add_header(
-        s6, "05 • Data Quality & Silver DLQ", "Pydantic Schema Contracts & Zero-Loss Quarantine", 6
+        s6, "04 • Data Warehouse Design (Gold Tier)",
+        "Ralph Kimball Star Schema & PostgreSQL 16 Tuning", 6
     )
 
-    in_box = _add_card(
-        s6,
-        0.65,
-        1.4,
-        3.3,
-        5.3,
-        BLUE,
-        "Boundary Contracts",
-        [
-            (
-                "RawOrderContract:",
-                "Checks unit_price >= 0, quantity > 0, 0 <= discount <= 1, valid timestamps, "
-                "non-null IDs.",
-            ),
-            (
-                "RawCustomerContract:",
-                "Validates non-empty customer_id, names, email syntax, Egyptian phone patterns.",
-            ),
-            ("RawProductContract:", "Enforces positive product prices and category structure."),
-        ],
-        bg_color=BLUE_TINT,
-        title_size=15,
-        body_size=11.5,
-    )
+    erd_frame = _add_rect(s6, 0.65, 1.24, 12.03, 4.40, fill_color=WHITE, line_color=SLATE_200,
+                          line_width_pt=1.5, rounded=True)
+    erd_img = _add_picture_fit(s6, assets["star_schema_hd"], 0.78, 1.30, 11.77, 4.28)
 
-    gate_box = _add_rect(
-        s6, 4.3, 2.75, 2.4, 1.55, fill_color=NAVY, line_color=SKY, line_width_pt=1.8, rounded=True
-    )
-    gate_txt = _add_textbox(
-        s6,
-        4.4,
-        2.95,
-        2.2,
-        1.15,
-        "DataQualityGate\n\nValidates Chunk\n& Tracks SLA",
-        font_size=14,
-        bold=True,
-        color=WHITE,
-        align=PP_ALIGN.CENTER,
-        valign=MSO_ANCHOR.MIDDLE,
-    )
-    arr_in = _add_rect(s6, 3.98, 3.45, 0.28, 0.14, fill_color=BLUE)
+    star_pills = []
+    pill_specs = [
+        (0.65, BLUE, "Integer Surrogate Joins",
+         "Strict FKs enforce {{blue:0 orphan keys}} across 250K users & 50 items."),
+        (4.75, EMERALD, "Index-Only Analytics",
+         "Covering B-Tree {{emerald:INCLUDE}} & partial indexes speed up views."),
+        (8.85, AMBER, "Atomic UPSERT Idempotency",
+         "{{amber:ON CONFLICT DO UPDATE}} ensures {{amber:0.00% duplicates}} on re-runs."),
+    ]
+    for x, clr, ttl, body in pill_specs:
+        p_card = _add_card(s6, x, 5.78, 3.83, 1.20, clr, ttl, [("", body)],
+                           title_size=14.5, body_size=13, space_after=2)
+        star_pills.append(p_card)
 
-    pass_card = _add_card(
-        s6,
-        7.25,
-        1.4,
-        5.43,
-        2.3,
-        EMERALD,
-        "PASSED RECORDS → GOLD WAREHOUSE (97.44% Verified)",
-        [
-            (
-                "Clean Orders & Customers:",
-                "963 valid order lines and clean customer dimensions proceed to "
-                "StarSchemaTransformer.",
-            ),
-            ("SLA Threshold:", "Pass rate >= 95% logs SUCCESS; 90%–95% triggers WARNING."),
-        ],
-        bg_color=EMERALD_TINT,
-        title_size=14,
-        body_size=11.5,
-    )
-    dlq_card = _add_card(
-        s6,
-        7.25,
-        4.05,
-        5.43,
-        2.65,
-        RED,
-        "QUARANTINED RECORDS → SILVER DLQ (6,429 Isolated)",
-        [
-            (
-                "Zero Data Loss:",
-                "6,392 customer + 37 order malformed records stored in "
-                "silver.stg_quarantine_records across chunks.",
-            ),
-            (
-                "Diagnostic Codes:",
-                "ERR_SCHEMA_CONTRACT, ERR_NEGATIVE_PRICE, ERR_INVALID_DATE, ERR_NULL_PK, "
-                "ERR_INVALID_QUANTITY, ERR_DISCOUNT_OUT_OF_BOUNDS.",
-            ),
-            (
-                "Circuit Breaker:",
-                "Drops < 90% pass rate? Aborts Gold load and writes FAILED audit row.",
-            ),
-        ],
-        bg_color=RED_TINT,
-        title_size=14,
-        body_size=11,
-    )
-    arr_up = _add_rect(s6, 6.75, 2.55, 0.45, 0.14, fill_color=EMERALD)
-    arr_dn = _add_rect(s6, 6.75, 4.65, 0.45, 0.14, fill_color=RED)
-
-    apply_transition(s6, "wipe_right")
+    apply_transition(s6, "cover_left")
     apply_animations(
         s6,
         [
             (
                 "auto",
                 [
-                    (h6, "fade", 0, 300),
-                    (in_box, "fly_left", 150, 420),
-                    ([arr_in, gate_box, gate_txt], "box_out", 450, 400),
+                    (h6, "fade", 0, 280),
+                    ([erd_frame, erd_img], "box_out", 150, 480),
                 ],
             ),
             (
                 "click",
                 [
-                    ([arr_up, pass_card], "wipe_right", 0, 450),
-                    ([arr_dn, dlq_card], "wipe_right", 220, 450),
+                    (star_pills[0], "float_up", 0, 340),
+                    (star_pills[1], "float_up", 150, 340),
+                    (star_pills[2], "float_up", 300, 340),
                 ],
             ),
         ],
@@ -1357,126 +1434,69 @@ def build_presentation() -> str:
     _set_notes(
         s6,
         (
-            "Data Quality is enforced before any record reaches Gold. Incoming chunks pass "
-            "through Pydantic contracts."
-            "[Click] Valid records (97.44% in our verified run) advance to Gold, while 6,429 "
-            "defective rows are isolated into silver.stg_quarantine_records"
-            "preserving raw JSONB payloads and exact error codes. If pass rate falls below 90%, "
-            "the circuit breaker aborts the load cleanly."
+            "Here is our high-resolution Star Schema in PostgreSQL 16. Central fact_sales sits "
+            "connected 1-to-N via surrogate integer keys to 250,000 masked customers, 50 products, "
+            "and 1,461 calendar dates. [Click] Composite covering indexes make analytical reads "
+            "fast, and ON CONFLICT guarantees idempotent re-runs. Next: who runs this daily?"
         ),
     )
 
     # =========================================================================
-    # SLIDE 7: Cleansing, Bilingual Normalization & PII Governance
+    # SLIDE 7: Orchestration & Live Proof (Enlarged Airflow Graph & Logs)
     # =========================================================================
     s7 = prs.slides.add_slide(blank_layout)
     h7 = _add_header(
-        s7,
-        "06 • Transformation & Security (src/transformation/)",
-        "Data Cleansing, PII Masking & OOP Architecture",
-        7,
+        s7, "05 • Automated Orchestration (Apache Airflow 2.9.2)",
+        "Live Verified Run: 7 / 7 Tasks Green in 2 Minutes 43 Seconds", 7
     )
 
-    t_cards = [
+    af_frame = _add_rect(s7, 0.65, 1.30, 8.20, 4.30, fill_color=WHITE, line_color=EMERALD,
+                         line_width_pt=1.5, rounded=True)
+    af_img = _add_picture_fit(s7, assets["airflow_graph"], 0.74, 1.38, 8.02, 4.14)
+
+    af_cards = [
         _add_card(
-            s7,
-            0.65,
-            1.32,
-            5.75,
-            1.65,
-            TEAL,
-            "1. Bilingual Normalization (DataCleaner)",
-            [
-                (
-                    "Arabic & English Sanitization:",
-                    "Strips formatting artifacts, normalizes Unicode, converts Eastern Arabic "
-                    "numerals (٠١٢٣ → 0123).",
-                ),
-                (
-                    "Missing-Column Guards:",
-                    "Safely handles omitted optional fields without runtime exceptions.",
-                ),
-            ],
-            body_size=11,
+            s7, 9.05, 1.30, 3.63, 1.32, EMERALD, "7 / 7 Tasks Success",
+            [("", "Parallel Bronze extractors cut runtime to {{emerald:00:02:43}}.")],
+            bg_color=EMERALD_TINT, title_size=16, body_size=14, space_after=4,
         ),
         _add_card(
-            s7,
-            0.65,
-            3.12,
-            5.75,
-            1.65,
-            BLUE,
-            "2. PII Masking & Privacy Compliance",
-            [
-                (
-                    "Email & Phone Anonymization:",
-                    "Masks sensitive customer email addresses and phone numbers prior to Gold "
-                    "warehouse persistence.",
-                ),
-                (
-                    "Deduplication:",
-                    "Removes exact duplicate customer/order business keys deterministically.",
-                ),
-            ],
-            body_size=11,
+            s7, 9.05, 2.78, 3.63, 1.32, BLUE, "97.44% Quality Pass",
+            [("", "{{blue:6,429 invalid rows}} diverted; {{blue:963 orders}} loaded.")],
+            bg_color=BLUE_TINT, title_size=16, body_size=14, space_after=4,
         ),
         _add_card(
-            s7,
-            0.65,
-            4.92,
-            5.75,
-            1.85,
-            AMBER,
-            "3. Financial Derivation & Integrity",
-            [
-                (
-                    "Line-Item Revenue Formulas:",
-                    "gross_amount = qty × unit_price; discount_amount capped; tax_amount = 14% "
-                    "Egyptian VAT.",
-                ),
-                (
-                    "Strict Assertions:",
-                    "Rejects orphan foreign keys and negative net_revenue before warehouse load.",
-                ),
-            ],
-            body_size=11,
+            s7, 9.05, 4.26, 3.63, 1.34, NAVY, "TriggerRule.ALL_DONE",
+            [("", "Always logs SLA audit in {{navy:pipeline_execution_audit}}.")],
+            bg_color=WHITE, title_size=15.5, body_size=14, space_after=4,
         ),
     ]
-    cls_frame = _add_rect(
-        s7, 6.65, 1.32, 6.03, 5.45, fill_color=WHITE, line_color=SLATE_200, rounded=True
+
+    log_frame = _add_rect(s7, 0.65, 5.75, 12.03, 1.22, fill_color=WHITE, line_color=BLUE,
+                          line_width_pt=1.4, rounded=True)
+    log_lbl = _add_textbox(
+        s7, 0.80, 5.78, 3.1, 0.28, "LIVE TASK LOG OUTPUT:", font_size=11, bold=True, color=BLUE
     )
-    cls_img = _add_picture_fit(
-        s7, os.path.join(DIAGRAMS_DIR, "class_diagram.png"), 6.78, 1.45, 5.77, 4.9
-    )
-    cls_cap = _add_textbox(
-        s7,
-        6.78,
-        6.38,
-        5.77,
-        0.3,
-        "Figure 5.7: Modular ETL OOP Class Architecture",
-        font_size=10,
-        bold=True,
-        color=SLATE_500,
-        align=PP_ALIGN.CENTER,
-    )
-    apply_transition(s7, "push_left")
+    log_img = _add_picture_fit(s7, assets["airflow_logs"], 0.80, 6.02, 11.73, 0.88)
+
+    apply_transition(s7, "wipe_right")
     apply_animations(
         s7,
         [
             (
                 "auto",
                 [
-                    (h7, "fade", 0, 300),
-                    (t_cards[0], "float_up", 150, 400),
-                    (t_cards[1], "float_up", 350, 400),
-                    (t_cards[2], "float_up", 550, 400),
+                    (h7, "fade", 0, 280),
+                    ([af_frame, af_img], "float_up", 140, 440),
                 ],
             ),
             (
                 "click",
                 [
-                    ([cls_frame, cls_img, cls_cap], "box_out", 0, 480),
+                    (af_cards[0], "fly_right", 0, 340),
+                    (af_cards[1], "fly_right", 140, 340),
+                    (af_cards[2], "fly_right", 280, 340),
+                    ([log_frame, log_lbl, log_img], "wipe_right", 450, 420),
                 ],
             ),
         ],
@@ -1484,115 +1504,64 @@ def build_presentation() -> str:
     _set_notes(
         s7,
         (
-            "DataCleaner standardizes bilingual Arabic and English inputs, converts Eastern "
-            "Arabic numerals, deduplicates keys,"
-            "and applies PII masking to customer emails and phones before loading Gold. "
-            "StarSchemaTransformer enforces 14% VAT calculations"
-            "and rejects orphan keys. [Click] On the right is the OOP class hierarchy "
-            "connecting extractors, quality gate, transformers, and loader."
+            "Apache Airflow 2.9.2 runs the full pipeline automatically. You can clearly see all "
+            "7 tasks green in the live Graph view—running the 3 Bronze extractors in parallel and "
+            "finishing in 2 minutes 43 seconds. [Click] Below is the live Airflow task log "
+            "confirming 97.44% pass rate and 6,429 quarantined records. How do we package all of "
+            "this so it runs identically on any laptop?"
         ),
     )
 
     # =========================================================================
-    # SLIDE 8: Kimball Star Schema & PostgreSQL 16 Physical Design
+    # SLIDE 8: Reproducible Docker Compose Infrastructure (Full-Width Visual)
     # =========================================================================
     s8 = prs.slides.add_slide(blank_layout)
     h8 = _add_header(
-        s8,
-        "07 • Dimensional Warehouse (gold.*)",
-        "Ralph Kimball Star Schema & PostgreSQL 16 Tuning",
-        8,
+        s8, "06 • DevOps & Containerization",
+        "Zero-Cloud Reproducible Stack via Docker Compose", 8
     )
 
-    erd_frame = _add_rect(
-        s8, 0.65, 1.32, 6.25, 5.45, fill_color=WHITE, line_color=SLATE_200, rounded=True
-    )
-    erd_img = _add_picture_fit(
-        s8, os.path.join(DIAGRAMS_DIR, "er_star_schema.png"), 0.78, 1.45, 5.99, 4.9
-    )
-    erd_cap = _add_textbox(
-        s8,
-        0.78,
-        6.38,
-        5.99,
-        0.3,
-        "Figure 4.2: Kimball Star Schema Relational ERD (Gold Tier)",
-        font_size=10,
-        bold=True,
-        color=SLATE_500,
-        align=PP_ALIGN.CENTER,
+    dep_frame = _add_rect(s8, 0.65, 1.30, 12.03, 3.68, fill_color=WHITE, line_color=SLATE_200,
+                          line_width_pt=1.5, rounded=True)
+    dep_img = _add_picture_fit(
+        s8, os.path.join(DIAGRAMS_DIR, "deployment_diagram.png"), 0.78, 1.38, 11.77, 3.52
     )
 
-    star_cards = [
+    infra_cards = [
         _add_card(
-            s8,
-            7.15,
-            1.32,
-            5.53,
-            2.55,
-            NAVY,
-            "Verified Gold Tables & Row Counts",
-            [
-                (
-                    "gold.dim_customer:",
-                    "250,000 masked customer profiles (Cairo, Giza, Alexandria, Delta).",
-                ),
-                ("gold.dim_product:", "50 unified catalog products across API & scraped feeds."),
-                (
-                    "gold.dim_date:",
-                    "1,461 calendar days (2024–2027) with YYYYMMDD surrogate keys & Egyptian "
-                    "fiscal quarter mapping.",
-                ),
-                (
-                    "gold.fact_sales:",
-                    "963 verified order lines loaded idempotently from active test batch.",
-                ),
-            ],
-            body_size=11,
+            s8, 0.65, 5.14, 3.83, 1.82, BLUE, "PostgreSQL 16 (:5433)",
+            [("", "Auto-runs DDLs on init; persists in {{blue:docker_postgres_data}} volume.")],
+            title_size=16, body_size=14, space_after=4,
         ),
         _add_card(
-            s8,
-            7.15,
-            4.08,
-            5.53,
-            2.69,
-            EMERALD,
-            "Physical Performance & Idempotency",
-            [
-                (
-                    "Covering Analytical Indexes:",
-                    "Composite B-Tree indexes with INCLUDE (net_revenue, quantity) enable fast "
-                    "Index-Only Scans.",
-                ),
-                (
-                    "Partial Index Footprint:",
-                    "idx_dim_customer_active WHERE is_active = TRUE minimizes index size.",
-                ),
-                (
-                    "Atomic UPSERT:",
-                    "ON CONFLICT (order_id, order_item_id) DO UPDATE ensures 0.00% duplicates "
-                    "on re-runs.",
-                ),
-            ],
-            body_size=11,
+            s8, 4.75, 5.14, 3.83, 1.82, EMERALD, "Airflow 2.9.2 (:8080)",
+            [("", "Pinned dependencies, non-root {{emerald:UID 50000}}, & PID auto-cleanup.")],
+            title_size=16, body_size=14, space_after=4,
+        ),
+        _add_card(
+            s8, 8.85, 5.14, 3.83, 1.82, AMBER, "pgAdmin & BI (:5050 / :8501)",
+            [("", "One command ({{amber:make up}}) launches DB console + {{amber:Streamlit BI}}.")],
+            title_size=16, body_size=14, space_after=4,
         ),
     ]
-    apply_transition(s8, "cover_left")
+
+    apply_transition(s8, "push_left")
     apply_animations(
         s8,
         [
             (
                 "auto",
                 [
-                    (h8, "fade", 0, 300),
-                    ([erd_frame, erd_img, erd_cap], "box_out", 150, 480),
+                    (h8, "fade", 0, 280),
+                    ([dep_frame, dep_img], "box_out", 140, 480),
                 ],
             ),
             (
                 "click",
                 [
-                    (star_cards[0], "fly_right", 0, 420),
-                    (star_cards[1], "fly_right", 200, 420),
+                    (infra_cards[0], "float_up", 0, 350),
+                    (infra_cards[1], "float_up", 150, 350),
+                    (infra_cards[2], "float_up", 300, 350),
                 ],
             ),
         ],
@@ -1600,113 +1569,75 @@ def build_presentation() -> str:
     _set_notes(
         s8,
         (
-            "In the Gold tier, we implemented Ralph Kimball's Star Schema in PostgreSQL 16. "
-            "[Click] At the center sits fact_sales joined via integer surrogate keys to 250,000 "
-            "customers, 50 products, and 1,461 calendar dates."
-            "Covering B-Tree indexes with INCLUDE clauses enable index-only scans, and ON "
-            "CONFLICT DO UPDATE guarantees strict idempotency."
+            "This full-width deployment diagram shows our 4 Docker containers plus the host BI "
+            "portal. [Click] PostgreSQL 16 runs on port 5433 with persistent storage, Airflow "
+            "runs hardened under non-root UID 50000, and one single make up command brings the "
+            "whole platform online. Now let's look at what decision-makers actually see!"
         ),
     )
 
     # =========================================================================
-    # SLIDE 9: Apache Airflow Orchestration & Live Execution Evidence
+    # SLIDE 9: Live BI Dashboard Showcase + CI Verification
     # =========================================================================
     s9 = prs.slides.add_slide(blank_layout)
     h9 = _add_header(
-        s9,
-        "08 • Orchestration & Live Proof (dags/)",
-        "Apache Airflow 2.9.2 — 7/7 Tasks Green in 2m 43s",
-        9,
+        s9, "07 • Live Analytics Portal & Quality Assurance",
+        "4-Screen Streamlit BI Portal + 62 / 62 CI Tests Passing", 9, dark=True
     )
 
-    dag_pill_bar = _add_rect(s9, 0.65, 1.25, 12.03, 0.62, fill_color=NAVY, rounded=True)
-    dag_flow_txt = _add_textbox(
+    sc1_box = _add_rect(s9, 0.60, 1.32, 5.92, 4.45, fill_color=SLATE_800, line_color=SKY,
+                        line_width_pt=1.5, rounded=True)
+    sc1_img = _add_picture_fit(s9, assets["dash_exec"], 0.72, 1.42, 5.68, 3.86)
+    sc1_cap = _add_textbox(
+        s9, 0.72, 5.34, 5.68, 0.36,
+        "{{sky:Screen 1:}} $1.39M Net Revenue • $5,658.91 AOV • 245 Orders",
+        font_size=13, bold=True, color=WHITE, align=PP_ALIGN.CENTER,
+    )
+
+    sc4_box = _add_rect(s9, 6.80, 1.32, 5.92, 4.45, fill_color=SLATE_800,
+                        line_color=EMERALD_BRIGHT, line_width_pt=1.5, rounded=True)
+    sc4_img = _add_picture_fit(s9, assets["dash_dlq"], 6.92, 1.42, 5.68, 3.86)
+    sc4_cap = _add_textbox(
+        s9, 6.92, 5.34, 5.68, 0.36,
+        "{{green:Screen 4:}} 13,080 DLQ Rows • Audit #4 SUCCESS (97.44%)",
+        font_size=13, bold=True, color=WHITE, align=PP_ALIGN.CENTER,
+    )
+
+    qa_bar = _add_rect(s9, 0.60, 5.95, 12.12, 0.96, fill_color=NAVY,
+                       line_color=EMERALD_BRIGHT, line_width_pt=1.5, rounded=True)
+    qa_txt = _add_textbox(
         s9,
         0.85,
-        1.34,
-        11.63,
-        0.42,
-        "health_check  →  [ extract_bronze_api  ||  extract_bronze_csv  || "
-        "extract_bronze_scraper ]  →  validate_quality_gate  →  transform_and_load_gold  → "
-        "audit_and_log_sla",
-        font_size=11.5,
-        bold=True,
-        color=SKY,
+        6.04,
+        11.62,
+        0.78,
+        "{{sky:Backed by 4 Gold SQL Views}} (Daily Sales, 30/60/90d Cohorts, Margin & "
+        "Competitor Alerts)  •  {{green:Real-Time DB Sync Verified}}\n"
+        "{{gold:GitHub Actions CI:}}  62 / 62 Tests Passing  •  90% Full Coverage (94% Core "
+        "ETL)  •  0 Flake8 Errors",
+        font_size=14,
+        bold=False,
+        color=WHITE,
         align=PP_ALIGN.CENTER,
         valign=MSO_ANCHOR.MIDDLE,
     )
 
-    af_left = _add_rect(
-        s9, 0.65, 2.05, 5.9, 4.1, fill_color=WHITE, line_color=SLATE_200, rounded=True
-    )
-    af_g_img = _add_picture_fit(
-        s9, os.path.join(SCREENSHOTS_DIR, "02_airflow_dag_graph_success.png"), 0.75, 2.13, 5.7, 3.65
-    )
-    af_g_cap = _add_textbox(
-        s9,
-        0.75,
-        5.80,
-        5.7,
-        0.28,
-        "Live Airflow Graph View: 7/7 Tasks Success (00:02:43)",
-        font_size=10,
-        bold=True,
-        color=EMERALD,
-        align=PP_ALIGN.CENTER,
-    )
-
-    af_right = _add_rect(
-        s9, 6.78, 2.05, 5.9, 4.1, fill_color=WHITE, line_color=SLATE_200, rounded=True
-    )
-    af_l_img = _add_picture_fit(
-        s9, os.path.join(SCREENSHOTS_DIR, "03_airflow_task_logs.png"), 6.88, 2.13, 5.7, 3.65
-    )
-    af_l_cap = _add_textbox(
-        s9,
-        6.88,
-        5.80,
-        5.7,
-        0.28,
-        "Task Logs: 97.44% Pass Rate & 6,429 Rows Quarantined",
-        font_size=10,
-        bold=True,
-        color=BLUE,
-        align=PP_ALIGN.CENTER,
-    )
-
-    af_note = _add_rect(
-        s9, 0.65, 6.28, 12.03, 0.65, fill_color=EMERALD_TINT, line_color=EMERALD, rounded=True
-    )
-    af_note_t = _add_textbox(
-        s9,
-        0.85,
-        6.35,
-        11.63,
-        0.5,
-        "SLA Resilience: audit_and_log_sla uses TriggerRule.ALL_DONE to record status (SUCCESS "
-        "/ WARNING / FAILED) in gold.pipeline_execution_audit even on circuit-breaker abort.",
-        font_size=11.5,
-        bold=True,
-        color=SLATE_800,
-        valign=MSO_ANCHOR.MIDDLE,
-    )
-    apply_transition(s9, "wipe_right")
+    apply_transition(s9, "fade")
     apply_animations(
         s9,
         [
             (
                 "auto",
                 [
-                    (h9, "fade", 0, 300),
-                    ([dag_pill_bar, dag_flow_txt], "wipe_right", 120, 480),
-                    ([af_left, af_g_img, af_g_cap], "float_up", 450, 450),
+                    (h9, "fade", 0, 280),
+                    ([sc1_box, sc1_img, sc1_cap], "float_up", 150, 440),
                 ],
             ),
             (
                 "click",
                 [
-                    ([af_right, af_l_img, af_l_cap], "float_up", 0, 450),
-                    ([af_note, af_note_t], "wipe_right", 250, 400),
+                    ([sc4_box, sc4_img, sc4_cap], "float_up", 0, 440),
+                    ([qa_bar, qa_txt], "wipe_right", 220, 420),
                 ],
             ),
         ],
@@ -1714,133 +1645,83 @@ def build_presentation() -> str:
     _set_notes(
         s9,
         (
-            "Slide 9 presents verified live execution in Apache Airflow 2.9.2. "
-            "Notice the parallel ingestion branch feeding validate_quality_gate, "
-            "transform_and_load_gold, and finally audit_and_log_sla."
-            "All 7 tasks succeeded in 2 minutes 43 seconds. [Click] On the right are the live "
-            "Quality Gate task logs showing 97.44% pass rate and 6,429 quarantined rows,"
-            "and note that TriggerRule.ALL_DONE guarantees our SLA audit table always logs the "
-            "outcome."
+            "These zoomed-in screens from our Streamlit BI portal pull live metrics from 4 Gold "
+            "SQL views: Screen 1 shows $1.39M Net Revenue and payment mix, while [Click] Screen 4 "
+            "gives data engineers complete visibility into Silver DLQ error codes and Audit #4 "
+            "status—all backed by 62/62 passing tests in GitHub Actions CI."
         ),
     )
 
     # =========================================================================
-    # SLIDE 10: Docker Compose Multi-Container Infrastructure
+    # SLIDE 10: Summary of Key Findings & Verified Results (Required before Closing)
     # =========================================================================
     s10 = prs.slides.add_slide(blank_layout)
     h10 = _add_header(
-        s10,
-        "09 • DevOps & Containerization",
-        "4-Container Local Infrastructure & Security Hygiene",
-        10,
+        s10, "08 • Summary: Key Findings & Verified Results",
+        "Measured Impact, Data Insights & Engineering Takeaways", 10
     )
 
-    dep_frame = _add_rect(
-        s10, 0.65, 1.32, 6.25, 5.45, fill_color=WHITE, line_color=SLATE_200, rounded=True
-    )
-    dep_img = _add_picture_fit(
-        s10, os.path.join(DIAGRAMS_DIR, "deployment_diagram.png"), 0.78, 1.45, 5.99, 4.9
-    )
-    dep_cap = _add_textbox(
-        s10,
-        0.78,
-        6.38,
-        5.99,
-        0.3,
-        "Figure 3.3: Multi-Container Docker Compose Topology",
-        font_size=10,
-        bold=True,
-        color=SLATE_500,
-        align=PP_ALIGN.CENTER,
-    )
+    kpi_specs = [
+        (0.65, BLUE, "2m 43s", "vs 72+ Hours", "End-to-end automated\nAirflow runtime (7/7)"),
+        (3.75, EMERALD, "97.44%", "Quality Pass", "6,429 dirty rows caught\nsafely in Silver DLQ"),
+        (6.85, TEAL, "0.00%", "Zero Defects", "0 orphans, 0 duplicates,\n0 VAT math errors"),
+        (9.95, AMBER, "62 / 62", "CI Tests Green", "94% core ETL coverage\n(90% full src/ repo)"),
+    ]
+    kpi_groups = []
+    for x, clr, val, lbl, sub in kpi_specs:
+        box = _add_rect(s10, x, 1.32, 2.73, 2.40, fill_color=WHITE, line_color=clr,
+                        line_width_pt=1.5, rounded=True)
+        top_b = _add_rect(s10, x, 1.32, 2.73, 0.10, fill_color=clr)
+        v_shp = _add_textbox(s10, x + 0.12, 1.56, 2.49, 0.72, val, font_size=36, bold=True,
+                             color=clr, align=PP_ALIGN.CENTER)
+        l_shp = _add_textbox(s10, x + 0.12, 2.34, 2.49, 0.38, lbl, font_size=15, bold=True,
+                             color=NAVY, align=PP_ALIGN.CENTER)
+        s_shp = _add_textbox(s10, x + 0.12, 2.76, 2.49, 0.78, sub, font_size=13, bold=False,
+                             color=SLATE_700, align=PP_ALIGN.CENTER)
+        kpi_groups.append([box, top_b, v_shp, l_shp, s_shp])
 
-    svc_cards = [
+    finding_cards = [
         _add_card(
-            s10,
-            7.15,
-            1.32,
-            5.53,
-            1.25,
-            BLUE,
-            "postgres-warehouse (PostgreSQL 16 Alpine)",
+            s10, 0.65, 4.02, 5.85, 2.82, NAVY, "Key Data & Quality Findings",
             [
-                (
-                    "Port 5433 → 5432:",
-                    "Auto-initializes DDLs, persistent docker_postgres_data volume, pg_isready "
-                    "healthcheck.",
-                )
+                ("Customer Feed Risk:", "{{red:99.4% of quarantined rows}} (6,392 of 6,429) came "
+                 "from raw customer exports, proving strict boundary contracts are vital."),
+                ("Multi-Chunk Fix:", "Adding {{blue:replace_batch=False}} in chunk loops prevented "
+                 "subsequent CSV chunks from overwriting earlier DLQ audit rows."),
             ],
-            body_size=10.5,
+            title_size=17, body_size=14.5, space_after=12,
         ),
         _add_card(
-            s10,
-            7.15,
-            2.70,
-            5.53,
-            1.25,
-            EMERALD,
-            "airflow-webserver & airflow-scheduler (Airflow 2.9.2)",
+            s10, 6.83, 4.02, 5.85, 2.82, EMERALD, "Scalability & Next Engineering Step",
             [
-                (
-                    "Port 8080:",
-                    "Pinned requirements-airflow.txt (0 pip check issues) + stale PID cleanup "
-                    "on startup.",
-                )
+                ("Proven Capacity:", "{{emerald:250,000 customers}} & up to {{emerald:5M local "
+                 "orders}} validated cleanly via 10K chunk streaming without container OOM."),
+                ("Next Optimization:", "Replace row-level {{amber:iterrows()}} validation with "
+                 "vectorized Pandas + PostgreSQL {{amber:COPY}} for 5M-row speed."),
             ],
-            body_size=10.5,
-        ),
-        _add_card(
-            s10,
-            7.15,
-            4.08,
-            5.53,
-            1.25,
-            TEAL,
-            "pgadmin-ui & Host Streamlit Portal",
-            [
-                (
-                    "Ports 5050 & 8501:",
-                    "Database inspection console + live interactive Streamlit BI portal.",
-                )
-            ],
-            body_size=10.5,
-        ),
-        _add_card(
-            s10,
-            7.15,
-            5.46,
-            5.53,
-            1.31,
-            AMBER,
-            "Security & Reproducibility Controls",
-            [
-                (
-                    "Hardened Runtime:",
-                    "Non-root UID 50000 inside Airflow, .env secrets excluded from Git, "
-                    "single-command make up.",
-                )
-            ],
-            body_size=10.5,
+            title_size=17, body_size=14.5, space_after=12,
         ),
     ]
-    apply_transition(s10, "push_left")
+
+    apply_transition(s10, "split_out")
     apply_animations(
         s10,
         [
             (
                 "auto",
                 [
-                    (h10, "fade", 0, 300),
-                    ([dep_frame, dep_img, dep_cap], "box_out", 150, 480),
+                    (h10, "fade", 0, 280),
+                    (kpi_groups[0], "float_up", 120, 380),
+                    (kpi_groups[1], "float_up", 240, 380),
+                    (kpi_groups[2], "float_up", 360, 380),
+                    (kpi_groups[3], "float_up", 480, 380),
                 ],
             ),
             (
                 "click",
                 [
-                    (svc_cards[0], "fly_right", 0, 350),
-                    (svc_cards[1], "fly_right", 140, 350),
-                    (svc_cards[2], "fly_right", 280, 350),
-                    (svc_cards[3], "fly_right", 420, 350),
+                    (finding_cards[0], "fly_left", 0, 420),
+                    (finding_cards[1], "fly_right", 180, 420),
                 ],
             ),
         ],
@@ -1848,689 +1729,91 @@ def build_presentation() -> str:
     _set_notes(
         s10,
         (
-            "Reproducibility with zero paid cloud dependency is achieved via Docker Compose. "
-            "[Click] PostgreSQL 16 runs on port 5433 with persistent storage; Airflow webserver "
-            "and scheduler run pinned dependencies"
-            "under non-root UID 50000 with automated PID cleanup; and pgAdmin plus Streamlit "
-            "expose live consoles on ports 5050 and 8501."
+            "Before we open for live Q&A, here are our key findings and verified results: "
+            "we cut reporting latency from 72 hours to 2m 43s, achieved 97.44% quality pass rate, "
+            "guaranteed zero orphans/duplicates/VAT errors, and passed 62/62 CI tests. [Click] "
+            "Critically, 99.4% of corrupt inputs came from raw customer exports—and our chunked "
+            "loader handles up to 5M local orders, with PostgreSQL COPY as our next speed upgrade."
         ),
     )
 
     # =========================================================================
-    # SLIDE 11: Analytical SQL Views & Data Integrity Scorecard
+    # SLIDE 11: Closing, Team Attribution & Live Demo Endpoints
     # =========================================================================
     s11 = prs.slides.add_slide(blank_layout)
-    h11 = _add_header(
-        s11,
-        "10 • Analytical Serving & SQL Integrity",
-        "4 Gold Analytical Views & Zero-Defect Verification",
-        11,
-    )
-
-    v_cards = [
-        _add_card(
-            s11,
-            0.65,
-            1.35,
-            5.85,
-            1.95,
-            BLUE,
-            "gold.view_daily_sales_revenue",
-            [
-                (
-                    "Executive KPIs:",
-                    "Aggregates daily GMV, Net Revenue, Total Orders, Units Sold, and Average "
-                    "Order Value (AOV).",
-                ),
-                ("Usage:", "Powers Screen 1 trend lines and KPI cards."),
-            ],
-            body_size=11.5,
-        ),
-        _add_card(
-            s11,
-            6.83,
-            1.35,
-            5.85,
-            1.95,
-            TEAL,
-            "gold.view_customer_cohort_retention",
-            [
-                (
-                    "Window Functions:",
-                    "Computes 30-day, 60-day, and 90-day repeat purchase retention cohorts "
-                    "across acquisition months.",
-                ),
-                ("Usage:", "Powers Screen 3 retention & spend tiers."),
-            ],
-            body_size=11.5,
-        ),
-        _add_card(
-            s11,
-            0.65,
-            3.55,
-            5.85,
-            1.95,
-            EMERALD,
-            "gold.view_product_category_performance",
-            [
-                (
-                    "Margin & Share:",
-                    "Ranks categories by net revenue, gross margin, ratings, and 100.00% "
-                    "portfolio revenue share.",
-                ),
-                ("Usage:", "Powers Screen 2 category analytics."),
-            ],
-            body_size=11.5,
-        ),
-        _add_card(
-            s11,
-            6.83,
-            3.55,
-            5.85,
-            1.95,
-            AMBER,
-            "gold.view_scraped_price_variance",
-            [
-                (
-                    "Competitive Pricing:",
-                    "Matches internal catalog against latest scraped prices (CROSS JOIN "
-                    "LATERAL) into PRICE_BEAT / COMPETITIVE / MARGIN_RISK.",
-                ),
-                ("Usage:", "Powers Screen 2 price alert table."),
-            ],
-            body_size=11.5,
-        ),
-    ]
-
-    int_bar = _add_rect(
-        s11,
-        0.65,
-        5.78,
-        12.03,
-        1.05,
-        fill_color=NAVY,
-        line_color=EMERALD_BRIGHT,
-        line_width_pt=1.5,
-        rounded=True,
-    )
-    int_t = _add_textbox(
-        s11,
-        0.9,
-        5.88,
-        11.55,
-        0.85,
-        "Live PostgreSQL Verification Scorecard (sql/queries/01_verification_queries.sql):\n"
-        "Orphan Foreign Keys: 0   •   Duplicate Orders: 0   •   Negative Net/Gross Violations: "
-        "0   •   VAT Math Mismatches: 0   •   Latest Audit: #4 (SUCCESS, 97.44%)",
-        font_size=12.5,
-        bold=True,
-        color=EMERALD_BRIGHT,
-        align=PP_ALIGN.CENTER,
-        valign=MSO_ANCHOR.MIDDLE,
-    )
-    apply_transition(s11, "split_out")
-    apply_animations(
-        s11,
-        [
-            (
-                "auto",
-                [
-                    (h11, "fade", 0, 300),
-                    (v_cards[0], "float_up", 150, 380),
-                    (v_cards[1], "float_up", 300, 380),
-                    (v_cards[2], "float_up", 450, 380),
-                    (v_cards[3], "float_up", 600, 380),
-                ],
-            ),
-            (
-                "click",
-                [
-                    ([int_bar, int_t], "wipe_right", 0, 450),
-                ],
-            ),
-        ],
-    )
-    _set_notes(
-        s11,
-        (
-            "Rather than letting BI dashboards run heavy ad-hoc joins, we materialized 4 SQL "
-            "analytical views in the Gold schema:"
-            "daily sales revenue, window-function customer cohorts, product category share, and "
-            "scraped price variance."
-            "[Click] Our verification SQL suite proves zero orphan foreign keys, zero "
-            "duplicates, and zero VAT calculation mismatches."
-        ),
-    )
-
-    # =========================================================================
-    # SLIDE 12: Live BI Dashboard Showcase — Part 1 (Dark Theme)
-    # =========================================================================
-    s12 = prs.slides.add_slide(blank_layout)
-    h12 = _add_header(
-        s12,
-        "11 • Interactive BI Portal (Screens 1 & 2)",
-        "Executive Revenue Overview & Product Margin Analytics",
-        12,
-        dark=True,
-    )
-
-    sc1_box = _add_rect(
-        s12,
-        0.55,
-        1.32,
-        6.0,
-        4.75,
-        fill_color=SLATE_800,
-        line_color=SKY,
-        line_width_pt=1.0,
-        rounded=True,
-    )
-    sc1_img = _add_picture_fit(
-        s12,
-        os.path.join(SCREENSHOTS_DIR, "04_dashboard_screen1_executive.png"),
-        0.65,
-        1.42,
-        5.8,
-        4.15,
-    )
-    sc1_cap = _add_textbox(
-        s12,
-        0.65,
-        5.65,
-        5.8,
-        0.35,
-        "Screen 1: Live GMV, Net Revenue, AOV, Payment Mix & Territory Breakdown",
-        font_size=10.5,
-        bold=True,
-        color=SKY,
-        align=PP_ALIGN.CENTER,
-    )
-
-    sc2_box = _add_rect(
-        s12,
-        6.78,
-        1.32,
-        6.0,
-        4.75,
-        fill_color=SLATE_800,
-        line_color=EMERALD_BRIGHT,
-        line_width_pt=1.0,
-        rounded=True,
-    )
-    sc2_img = _add_picture_fit(
-        s12,
-        os.path.join(SCREENSHOTS_DIR, "05_dashboard_screen2_products.png"),
-        6.88,
-        1.42,
-        5.8,
-        4.15,
-    )
-    sc2_cap = _add_textbox(
-        s12,
-        6.88,
-        5.65,
-        5.8,
-        0.35,
-        "Screen 2: Product Category Revenue Share & Competitor Price Variance",
-        font_size=10.5,
-        bold=True,
-        color=EMERALD_BRIGHT,
-        align=PP_ALIGN.CENTER,
-    )
-
-    sync_bar = _add_rect(
-        s12, 0.55, 6.24, 12.23, 0.68, fill_color=NAVY, line_color=EMERALD_BRIGHT, rounded=True
-    )
-    sync_txt = _add_textbox(
-        s12,
-        0.75,
-        6.32,
-        11.83,
-        0.52,
-        "Real-Time Warehouse Sync Verified: Live PostgreSQL insert/delete test "
-        "(ORD-LIVE-VERIFY) reflected immediately on Refresh Live Metrics without caching lag.",
-        font_size=12,
-        bold=True,
-        color=WHITE,
-        align=PP_ALIGN.CENTER,
-        valign=MSO_ANCHOR.MIDDLE,
-    )
-    apply_transition(s12, "fade")
-    apply_animations(
-        s12,
-        [
-            (
-                "auto",
-                [
-                    (h12, "fade", 0, 300),
-                    ([sc1_box, sc1_img, sc1_cap], "float_up", 180, 450),
-                ],
-            ),
-            (
-                "click",
-                [
-                    ([sc2_box, sc2_img, sc2_cap], "float_up", 0, 450),
-                    ([sync_bar, sync_txt], "wipe_right", 220, 400),
-                ],
-            ),
-        ],
-    )
-    _set_notes(
-        s12,
-        (
-            "Here are live screenshots from our Streamlit & Plotly BI portal running on "
-            "localhost:8501."
-            "Screen 1 tracks daily revenue trends, order volume, payment shares, and city "
-            "breakdowns."
-            "[Click] Screen 2 tracks category performance and competitor scraped price variance "
-            "alerts."
-            "We also verified live synchronization by inserting and deleting a test order "
-            "directly in PostgreSQL and confirming instant KPI updates."
-        ),
-    )
-
-    # =========================================================================
-    # SLIDE 13: Live BI Dashboard Showcase — Part 2 (Dark Theme)
-    # =========================================================================
-    s13 = prs.slides.add_slide(blank_layout)
-    h13 = _add_header(
-        s13,
-        "12 • Interactive BI Portal (Screens 3 & 4)",
-        "Customer Cohorts & Pipeline Quality / DLQ Observability",
-        13,
-        dark=True,
-    )
-
-    sc3_box = _add_rect(
-        s13,
-        0.55,
-        1.32,
-        6.0,
-        4.75,
-        fill_color=SLATE_800,
-        line_color=AMBER_BRIGHT,
-        line_width_pt=1.0,
-        rounded=True,
-    )
-    sc3_img = _add_picture_fit(
-        s13,
-        os.path.join(SCREENSHOTS_DIR, "06_dashboard_screen3_cohorts.png"),
-        0.65,
-        1.42,
-        5.8,
-        4.15,
-    )
-    sc3_cap = _add_textbox(
-        s13,
-        0.65,
-        5.65,
-        5.8,
-        0.35,
-        "Screen 3: 30 / 60 / 90-Day Retention Cohorts & Masked Customer Insights",
-        font_size=10.5,
-        bold=True,
-        color=AMBER_BRIGHT,
-        align=PP_ALIGN.CENTER,
-    )
-
-    sc4_box = _add_rect(
-        s13,
-        6.78,
-        1.32,
-        6.0,
-        4.75,
-        fill_color=SLATE_800,
-        line_color=SKY,
-        line_width_pt=1.0,
-        rounded=True,
-    )
-    sc4_img = _add_picture_fit(
-        s13,
-        os.path.join(SCREENSHOTS_DIR, "07_dashboard_screen4_quality_dlq.png"),
-        6.88,
-        1.42,
-        5.8,
-        4.15,
-    )
-    sc4_cap = _add_textbox(
-        s13,
-        6.88,
-        5.65,
-        5.8,
-        0.35,
-        "Screen 4: Audit #4 (97.44% Pass, SUCCESS) & Silver DLQ Breakdown",
-        font_size=10.5,
-        bold=True,
-        color=SKY,
-        align=PP_ALIGN.CENTER,
-    )
-
-    dlq_bar = _add_rect(
-        s13, 0.55, 6.24, 12.23, 0.68, fill_color=NAVY, line_color=AMBER_BRIGHT, rounded=True
-    )
-    dlq_txt = _add_textbox(
-        s13,
-        0.75,
-        6.32,
-        11.83,
-        0.52,
-        "Complete Lineage Visibility: Every quarantined row in Silver DLQ is categorized by "
-        "error code and audited alongside SLA duration.",
-        font_size=12,
-        bold=True,
-        color=WHITE,
-        align=PP_ALIGN.CENTER,
-        valign=MSO_ANCHOR.MIDDLE,
-    )
-    apply_transition(s13, "push_left")
-    apply_animations(
-        s13,
-        [
-            (
-                "auto",
-                [
-                    (h13, "fade", 0, 300),
-                    ([sc3_box, sc3_img, sc3_cap], "float_up", 180, 450),
-                ],
-            ),
-            (
-                "click",
-                [
-                    ([sc4_box, sc4_img, sc4_cap], "float_up", 0, 450),
-                    ([dlq_bar, dlq_txt], "wipe_right", 220, 400),
-                ],
-            ),
-        ],
-    )
-    _set_notes(
-        s13,
-        (
-            "Screens 3 and 4 complete the analytical serving layer. Screen 3 monitors customer "
-            "cohort retention across 30, 60, and 90 days."
-            "[Click] Screen 4 gives Data Engineers real-time observability over the latest "
-            "Airflow audit run (#4, 97.44%, SUCCESS)"
-            "and visualizes every quarantined error classification in the Silver DLQ."
-        ),
-    )
-
-    # =========================================================================
-    # SLIDE 14: Software Engineering QA, Hardening & CI/CD
-    # =========================================================================
-    s14 = prs.slides.add_slide(blank_layout)
-    h14 = _add_header(
-        s14,
-        "13 • Quality Assurance & CI/CD",
-        "62/62 CI Tests Passing, 94% ETL Coverage & Zero Lint Errors",
-        14,
-    )
-
-    # Left: Coverage Bars Visual Card
-    cov_panel = _add_rect(
-        s14, 0.65, 1.32, 6.1, 5.45, fill_color=WHITE, line_color=SLATE_200, rounded=True
-    )
-    cov_title = _add_textbox(
-        s14,
-        0.9,
-        1.48,
-        5.6,
-        0.38,
-        "Pytest Statement Coverage by Module",
-        font_size=15,
-        bold=True,
-        color=NAVY,
-    )
-    cov_rows = [
-        ("src/transformation/star_transformer.py", 0.99, EMERALD),
-        ("src/extraction/csv_extractor.py", 0.97, BLUE),
-        ("src/transformation/cleaner.py", 0.96, EMERALD),
-        ("src/quality/quality_gate.py", 0.96, TEAL),
-        ("src/loading/postgres_loader.py", 0.95, BLUE),
-        ("src/extraction/api & scraper", 0.94, TEAL),
-        ("src/quality/contracts.py", 0.92, AMBER),
-    ]
-    bar_anim_targets = []
-    for idx, (mod_name, pct, clr) in enumerate(cov_rows):
-        y = 2.02 + idx * 0.64
-        lbl = _add_textbox(
-            s14, 0.9, y, 4.4, 0.25, mod_name, font_size=10.5, bold=True, color=SLATE_700
-        )
-        pct_lbl = _add_textbox(
-            s14,
-            5.35,
-            y,
-            1.1,
-            0.25,
-            f"{int(pct * 100)}%",
-            font_size=10.5,
-            bold=True,
-            color=clr,
-            align=PP_ALIGN.RIGHT,
-        )
-        track = _add_rect(s14, 0.9, y + 0.28, 5.55, 0.18, fill_color=SLATE_100, rounded=False)
-        fill_bar = _add_rect(s14, 0.9, y + 0.28, 5.55 * pct, 0.18, fill_color=clr, rounded=False)
-        bar_anim_targets.append((lbl, pct_lbl, track, fill_bar))
-
-    # Right: CI/CD & Hardening Fixes
-    ci_card = _add_card(
-        s14,
-        7.0,
-        1.32,
-        5.68,
-        2.45,
-        BLUE,
-        "GitHub Actions CI/CD Pipeline (.github/workflows/ci-cd.yml)",
-        [
-            (
-                "Automated Checks on Every Push:",
-                "Flake8 (0 errors) → bytecode compileall → live PostgreSQL 16 service schema "
-                "init → pytest --cov.",
-            ),
-            (
-                "Verified CI Outcome:",
-                "62 passed, 0 failed, 0 skipped (90% coverage across full src/).",
-            ),
-            (
-                "Local Verification:",
-                "61 passed, 1 skipped (Airflow DagBag verified inside scheduler container).",
-            ),
-        ],
-        body_size=11,
-    )
-    fix_card = _add_card(
-        s14,
-        7.0,
-        3.98,
-        5.68,
-        2.79,
-        EMERALD,
-        "Key Production Hardening Improvements Completed",
-        [
-            (
-                "Multi-Chunk Batch Fix:",
-                "Added replace_batch=False in PostgresDataLoader so chunk loops preserve all "
-                "6,429 DLQ rows.",
-            ),
-            (
-                "Airflow Observability:",
-                "Added _DynamicStdoutHandler & re-raising in log_audit_run; resolved webserver "
-                "PID lock.",
-            ),
-            (
-                "Optional Schema & Series Guards:",
-                "Hardened cleaner/transformer missing columns and Dashboard Screen 4 audit "
-                "Series check.",
-            ),
-        ],
-        body_size=11,
-    )
-
-    bar_items_flat = []
-    for idx, (lbl, pct_lbl, track, fill_bar) in enumerate(bar_anim_targets):
-        bar_items_flat.append(([lbl, pct_lbl, track], "fade", idx * 70, 250))
-        bar_items_flat.append((fill_bar, "wipe_right", 80 + idx * 90, 420))
-
-    apply_transition(s14, "wipe_right")
-    apply_animations(
-        s14,
-        [
-            (
-                "auto",
-                [
-                    (h14, "fade", 0, 300),
-                    ([cov_panel, cov_title], "fade", 120, 320),
-                    *bar_items_flat,
-                ],
-            ),
-            (
-                "click",
-                [
-                    (ci_card, "fly_right", 0, 420),
-                    (fix_card, "fly_right", 200, 420),
-                ],
-            ),
-        ],
-    )
-    _set_notes(
-        s14,
-        (
-            "Engineering quality is verified continuously rather than manually. On the left is "
-            "statement coverage across core ETL modules ranging from 92% to 99%."
-            "[Click] Every push triggers GitHub Actions CI with a live PostgreSQL 16 service "
-            "container, passing 62 out of 62 tests cleanly."
-            "We also hardened multi-chunk batch writes, Airflow task logging, PID startup "
-            "cleanup, and dashboard edge cases."
-        ),
-    )
-
-    # =========================================================================
-    # SLIDE 15: Conclusion, Live Demo Readiness & Q&A
-    # =========================================================================
-    s15 = prs.slides.add_slide(blank_layout)
-    _set_bg(s15, NAVY_DARK)
-    logo_banner_15 = _add_rect(s15, 0, 0, 13.333, 1.15, fill_color=WHITE)
-    accent_15 = _add_rect(s15, 0, 1.15, 13.333, 0.06, fill_color=EMERALD_BRIGHT)
-    l15_1 = _add_picture_fit(s15, depi_logo, 0.65, 0.1, 1.5, 0.95)
-    l15_2 = _add_picture_fit(s15, eyouth_logo, 5.65, 0.22, 2.0, 0.7)
-    l15_3 = _add_picture_fit(s15, mcit_logo, 10.65, 0.14, 2.0, 0.85)
+    _set_bg(s11, NAVY_DARK)
+    logo_banner_11 = _add_rect(s11, 0, 0, 13.333, 1.18, fill_color=WHITE)
+    accent_11 = _add_rect(s11, 0, 1.18, 13.333, 0.06, fill_color=EMERALD_BRIGHT)
+    l11_1 = _add_picture_fit(s11, depi_logo, 0.70, 0.10, 1.60, 0.98)
+    l11_2 = _add_picture_fit(s11, eyouth_logo, 5.60, 0.22, 2.10, 0.72)
+    l11_3 = _add_picture_fit(s11, mcit_logo, 10.55, 0.14, 2.05, 0.88)
 
     end_title = _add_textbox(
-        s15,
-        0.85,
-        1.55,
-        11.6,
-        0.7,
-        "Thank You — Ready for Live Demo & Oral Defense Q&A",
-        font_size=32,
-        bold=True,
-        color=WHITE,
-        align=PP_ALIGN.CENTER,
+        s11, 0.85, 1.62, 11.6, 0.75, "Thank You — Ready for Live Demo & Questions",
+        font_size=34, bold=True, color=WHITE, align=PP_ALIGN.CENTER,
     )
     end_sub = _add_textbox(
-        s15,
-        1.2,
-        2.25,
-        10.9,
-        0.45,
-        (
-            "E-Commerce Data Integration & Analytics Pipeline  •  "
-            "Bola Gehad Sarofim & Mohammed Ali Abubaker  •  DEPI 2026"
-        ),
-        font_size=14,
-        bold=False,
-        color=SKY,
-        align=PP_ALIGN.CENTER,
+        s11, 1.2, 2.40, 10.9, 0.45,
+        "E-Commerce Data Integration & Analytics Pipeline  •  DEPI Capstone 2026",
+        font_size=16, bold=False, color=SKY, align=PP_ALIGN.CENTER,
     )
 
-    ach_box = _add_rect(s15, 0.85, 2.95, 5.7, 3.6, fill_color=NAVY, line_color=BLUE, rounded=True)
-    ach_hdr = _add_textbox(
-        s15,
-        1.1,
-        3.12,
-        5.2,
-        0.35,
-        "DELIVERED CAPSTONE OUTCOMES",
-        font_size=13,
-        bold=True,
-        color=EMERALD_BRIGHT,
-    )
-    ach_list = _add_bullets(
-        s15,
-        1.1,
-        3.58,
-        5.2,
-        2.8,
+    c_left = _add_rect(s11, 0.85, 3.15, 5.65, 3.45, fill_color=NAVY, line_color=BLUE,
+                       line_width_pt=1.5, rounded=True)
+    cl_hdr = _add_textbox(s11, 1.15, 3.35, 5.05, 0.40, "TEAM & SUPERVISION", font_size=15,
+                          bold=True, color=AMBER_BRIGHT)
+    cl_body = _add_bullets(
+        s11, 1.15, 3.88, 5.15, 2.50,
         [
-            ("Medallion DW:", "Bronze → Silver DLQ → Gold Star Schema in PostgreSQL 16."),
-            ("Orchestration:", "Airflow 2.9.2 DAG verified 7/7 success in 00:02:43."),
-            ("Data Quality:", "97.44% pass rate, 6,429 quarantined rows, 0 math defects."),
-            ("Verification:", "62/62 CI tests passing & live 4-screen BI portal."),
+            ("Team:", "{{white:Bola Gehad Sarofim}} & {{white:Mohammed Ali Abubaker}}"),
+            ("Mentor & Supervisor:", "{{green:Atta Mohammed}}"),
+            ("GitHub:", "github.com/BolaGehad/Depi-Graduation-Project"),
         ],
-        font_size=12,
-        title_color=SKY,
-        body_color=SLATE_200,
-        space_after=10,
+        font_size=14.5, title_color=SKY, body_color=SLATE_200, space_after=15,
     )
 
-    demo_box = _add_rect(
-        s15, 6.78, 2.95, 5.7, 3.6, fill_color=NAVY, line_color=EMERALD_BRIGHT, rounded=True
-    )
-    demo_hdr = _add_textbox(
-        s15,
-        7.03,
-        3.12,
-        5.2,
-        0.35,
-        "LIVE VERIFICATION ENDPOINTS",
-        font_size=13,
-        bold=True,
-        color=AMBER_BRIGHT,
-    )
-    demo_list = _add_bullets(
-        s15,
-        7.03,
-        3.58,
-        5.2,
-        2.8,
+    c_right = _add_rect(s11, 6.83, 3.15, 5.65, 3.45, fill_color=NAVY,
+                        line_color=EMERALD_BRIGHT, line_width_pt=1.5, rounded=True)
+    cr_hdr = _add_textbox(s11, 7.13, 3.35, 5.05, 0.40, "LIVE DEMO ENDPOINTS", font_size=15,
+                          bold=True, color=EMERALD_BRIGHT)
+    cr_body = _add_bullets(
+        s11, 7.13, 3.88, 5.05, 2.50,
         [
-            ("Airflow Web UI:", "http://localhost:8080 (DAG Graph, Task Logs)"),
-            ("Streamlit BI Portal:", "http://localhost:8501 (4 Live Analytics Screens)"),
-            ("pgAdmin Console:", "http://localhost:5050 (localhost:5433 ecommerce_dw)"),
-            ("GitHub & CI:", "github.com/BolaGehad/Depi-Graduation-Project"),
+            ("Airflow UI:", "http://localhost:8080  {{green:(7/7 Green)}}"),
+            ("Streamlit BI:", "http://localhost:8501  {{sky:(4 Live Screens)}}"),
+            ("PostgreSQL DW:", "localhost:5433  •  pgAdmin :5050"),
         ],
-        font_size=12,
-        title_color=EMERALD_BRIGHT,
-        body_color=WHITE,
-        space_after=10,
+        font_size=15.5, title_color=AMBER_BRIGHT, body_color=WHITE, space_after=14,
     )
-    apply_transition(s15, "fade")
+
+    apply_transition(s11, "fade")
     apply_animations(
-        s15,
+        s11,
         [
             (
                 "auto",
                 [
-                    ([logo_banner_15, accent_15, l15_1, l15_2, l15_3], "wipe_down", 50, 400),
-                    (end_title, "float_up", 250, 480),
-                    (end_sub, "fade", 480, 400),
-                    ([ach_box, ach_hdr, ach_list], "fly_left", 680, 450),
-                    ([demo_box, demo_hdr, demo_list], "fly_right", 850, 450),
+                    ([logo_banner_11, accent_11, l11_1, l11_2, l11_3], "wipe_down", 50, 400),
+                    (end_title, "float_up", 250, 460),
+                    (end_sub, "fade", 480, 380),
+                    ([c_left, cl_hdr, cl_body], "fly_left", 680, 440),
+                    ([c_right, cr_hdr, cr_body], "fly_right", 850, 440),
                 ],
-            ),
+            )
         ],
     )
     _set_notes(
-        s15,
+        s11,
         (
-            "Thank you very much for your attention. All four Docker containers and our live "
-            "Streamlit BI portal are running locally"
-            "and ready for live demonstration alongside our GitHub Actions CI suite. We welcome "
+            "Thank you very much, Mentor Atta Mohammed and evaluation committee. Our Docker stack "
+            "and live Streamlit BI portal are ready to demonstrate live right now. We welcome "
             "your questions."
         ),
     )
 
     os.makedirs(os.path.dirname(OUTPUT_PPTX), exist_ok=True)
     prs.save(OUTPUT_PPTX)
-    print(f"[SUCCESS] Generated animated presentation: {OUTPUT_PPTX} ({len(prs.slides)} slides)")
+    print(f"[SUCCESS] Generated presentation: {OUTPUT_PPTX} ({len(prs.slides)} slides)")
     return OUTPUT_PPTX
 
 
